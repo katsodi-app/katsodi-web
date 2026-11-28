@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
+  Download,
   AudioLines,
   Film,
   Github,
@@ -165,7 +166,13 @@ export function OverviewScreen() {
               {l.heroPrimary}
               <ArrowUpRight size={16} />
             </Link>
-            <a href="#features" className="ov-button ov-button-ghost">
+            {/* The Windows app: the latest release of katsodi-app/katsodi-desktop. */}
+            <a
+              href="https://github.com/katsodi-app/katsodi-desktop/releases/latest/download/Katsodi-Setup.exe"
+              className="ov-button ov-button-ghost"
+              rel="noopener"
+            >
+              <Download size={16} />
               {l.heroSecondary}
             </a>
           </div>
