@@ -28,7 +28,11 @@ export async function POST(
     // { "url": null } asks for a window demo (no link, migration 2800).
     const result = await requestDemo(
       initialResult,
-      formFrom({ room: roomId, url: body.url === null ? "" : body.url }),
+      formFrom(
+        body.url === null
+          ? { room: roomId, window: "1" }
+          : { room: roomId, url: body.url },
+      ),
     );
     return result.status === "success"
       ? nativeOk({ requested: true }, requestId, 201)

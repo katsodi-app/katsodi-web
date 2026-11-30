@@ -57,8 +57,9 @@ export async function requestDemo(
 ): Promise<ActionResult> {
   const id = uuid.safeParse(form.get("room")),
     raw = form.get("url"),
-    // No link: a window demo (the desktop app shows a window or a screen).
-    windowDemo = raw === "" || raw === null,
+    // No link: a window demo, asked for explicitly (only the desktop app
+    // can show a window or a screen; an empty link field is not one).
+    windowDemo = form.get("window") === "1" && (raw === "" || raw === null),
     source = typeof raw === "string" && raw.trim() ? inspectSource(raw.trim()) : null;
   if (!id.success || (!source && !windowDemo))
     return { status: "error", code: "invalid" };
