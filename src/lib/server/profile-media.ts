@@ -1,5 +1,6 @@
 import "server-only";
 import sharp from "sharp";
+import { imageSignature } from "./image-signature";
 import {
   MEDIA_SIZE,
   PROFILE_MEDIA_INPUT,
@@ -18,7 +19,11 @@ export async function prepareProfileImage(
   kind: MediaKind,
   crop: Crop,
 ) {
-  if (!input.byteLength || input.byteLength > PROFILE_MEDIA_INPUT)
+  if (
+    !input.byteLength ||
+    input.byteLength > PROFILE_MEDIA_INPUT ||
+    !imageSignature(input)
+  )
     throw new Error("invalid_image");
   const source = sharp(input, {
     limitInputPixels: 40_000_000,
@@ -56,7 +61,11 @@ export async function prepareProfileImage(
 
 /** Re-encodes a stored image before serving it (it may not be ours). */
 export async function sanitizeStoredImage(input: Uint8Array, kind: MediaKind) {
-  if (!input.byteLength || input.byteLength > PROFILE_MEDIA_OUTPUT)
+  if (
+    !input.byteLength ||
+    input.byteLength > PROFILE_MEDIA_OUTPUT ||
+    imageSignature(input) !== "webp"
+  )
     throw new Error("invalid_image");
   const image = sharp(input, {
     limitInputPixels: 4_000_000,

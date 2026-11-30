@@ -1,8 +1,13 @@
 import sharp from "sharp";
 import { MAX_IMAGE_INPUT, MAX_IMAGE_OUTPUT } from "@/lib/chat-media";
+import { imageSignature } from "./image-signature";
 
 export async function prepareChatImage(input: Uint8Array) {
-  if (!input.byteLength || input.byteLength > MAX_IMAGE_INPUT)
+  if (
+    !input.byteLength ||
+    input.byteLength > MAX_IMAGE_INPUT ||
+    !imageSignature(input)
+  )
     throw new Error("invalid_image");
   const image = sharp(input, {
     limitInputPixels: 16_000_000,
