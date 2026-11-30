@@ -26,7 +26,7 @@
     "native:api:build": "node native-api/build.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.1",
+    "@hookform/resolvers": "^5.9.2",
     "@hyperbeam/web": "0.0.39",
     "@radix-ui/react-tabs": "^1.1.2",
     "@supabase/ssr": "0.8.0",
@@ -39,8 +39,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.54.0",
-    "sharp": "0.34.5",
-    "zod": "^3.24.0"
+    "sharp": "0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
