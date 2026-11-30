@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { roomSchema, fandomIdSchema } from "../rooms";
 import type { PlaybackState } from "../playback";
-export const uuid = z.string().uuid();
+export const uuid = z.guid();
 export const emailSchema = z.string().trim().email().max(254);
 export const passwordSchema = z.string().min(12).max(128);
 export const profileSchema = z.object({

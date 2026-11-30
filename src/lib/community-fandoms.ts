@@ -12,8 +12,8 @@ export const communityFandomRecord = z.object({
 export type CommunityFandom = z.infer<typeof communityFandomRecord>;
 
 export const fandomRequestRecord = z.object({
-  id: z.string().uuid(),
-  user_id: z.string().uuid().nullable(),
+  id: z.guid(),
+  user_id: z.guid().nullable(),
   name: z.string(),
   category: z.enum(categories),
   note: z.string().nullable(),
@@ -26,7 +26,7 @@ export const fandomRequestRecord = z.object({
 export type FandomRequest = z.infer<typeof fandomRequestRecord>;
 
 export const adminAccountRecord = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   display_name: z.string().nullable(),
   username: z.string().nullable(),
   email: z.string().nullable(),

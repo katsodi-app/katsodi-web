@@ -4,7 +4,7 @@ import { nativeError, nativeOk, nativeRoute } from "@/lib/server/native-api";
 export const runtime = "nodejs";
 
 const profile = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   display_name: z.string(),
   username: z.string(),
   avatar_path: z.string().nullable().optional(),

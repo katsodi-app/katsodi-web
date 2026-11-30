@@ -7,8 +7,8 @@ import { demoCurrent, demoRecord, type RoomDemo } from "@/lib/demo";
 export type { RoomDemo } from "@/lib/demo";
 import { playbackSchema, syncSource, type PlaybackState } from "@/lib/playback";
 export const networkRoomRecord = z.object({
-  id: z.string().uuid(),
-  owner_id: z.string().uuid(),
+  id: z.guid(),
+  owner_id: z.guid(),
   name: z.string(),
   description: z.string(),
   format: z.enum(["video", "music"]),
@@ -76,7 +76,7 @@ export type InviteMeta = z.infer<typeof inviteRecord>;
 export type NetworkRoom = z.infer<typeof networkRoomRecord>;
 export type RoomMessage = z.infer<typeof messageRecord>;
 export const queueRecord = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   url: z.string(),
   added_by: z.string().nullable(),
   created_at: z.string(),

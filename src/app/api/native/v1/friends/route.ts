@@ -4,14 +4,14 @@ import { nativeError, nativeOk, nativeRoute } from "@/lib/server/native-api";
 export const runtime = "nodejs";
 
 const person = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   username: z.string(),
   display_name: z.string(),
   since: z.string().optional(),
 });
 const request = z.object({
-  id: z.string().uuid(),
-  user_id: z.string().uuid(),
+  id: z.guid(),
+  user_id: z.guid(),
   username: z.string(),
   display_name: z.string(),
   created_at: z.string(),

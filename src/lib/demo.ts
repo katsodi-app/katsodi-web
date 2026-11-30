@@ -2,13 +2,13 @@ import { z } from "zod";
 
 /** A room's link demo, as members read it (see migration 1800). */
 export const demoRecord = z.object({
-  user_id: z.string().uuid(),
+  user_id: z.guid(),
   /** The link shown; null for a window demo (migration 2800). */
   url: z.string().url().nullable(),
   status: z.enum(["pending", "live", "paused"]),
   requested_at: z.string(),
-  decided_by: z.string().uuid().nullable(),
-  paused_by: z.string().uuid().nullable(),
+  decided_by: z.guid().nullable(),
+  paused_by: z.guid().nullable(),
   seen_at: z.string(),
   /** Hosts let everyone annotate (migration 2100); false before it. */
   annotations_open: z.boolean().optional(),

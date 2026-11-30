@@ -43,7 +43,7 @@ export async function GET(
       .limit(300);
     if (queue.error) return nativeError("unavailable", requestId);
     const rows = z
-      .array(z.object({ id: z.string().uuid(), url: z.string().max(2048) }))
+      .array(z.object({ id: z.guid(), url: z.string().max(2048) }))
       .safeParse(queue.data);
     if (!rows.success) return nativeError("unavailable", requestId);
     const slice = rows.data.slice(
