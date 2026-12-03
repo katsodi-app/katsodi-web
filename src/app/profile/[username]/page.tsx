@@ -2,7 +2,12 @@ import { ProfilePage, type PublicProfile } from "@/components/community-pages";
 import { currentAccount } from "@/lib/supabase/server";
 import { profileMediaState } from "@/lib/server/profile-media-state";
 import { claimDailyXp } from "@/lib/server/progression";
-import { loadProfile, usernamePattern } from "@/lib/server/public-profile";
+import {
+  loadFriendTime,
+  loadFriendsWithTime,
+  loadProfile,
+  usernamePattern,
+} from "@/lib/server/public-profile";
 export default async function Page({
   params,
 }: {
@@ -18,7 +23,21 @@ export default async function Page({
     const core = await loadProfile(client, username);
     if (core) {
       const { id, ...shown } = core;
-      profile = { ...shown, media: await profileMediaState(client, id) };
+      const self = id === user.id;
+      // Your own page lists friends with time together; someone else's shows
+      // only the time you two spent together.
+      const [media, friends, time] = await Promise.all([
+        profileMediaState(client, id),
+        self ? loadFriendsWithTime(client) : Promise.resolve(null),
+        self ? Promise.resolve(null) : loadFriendTime(client),
+      ]);
+      profile = {
+        ...shown,
+        media,
+        self,
+        friends,
+        togetherSeconds: time ? (time[id] ?? null) : null,
+      };
     }
   } catch {
     profile = null;

@@ -718,6 +718,79 @@ main > footer {
 }
 
 /* Profile fandoms (Task 6): poster cards linking to each fandom page. */
+.profile-time-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 0;
+}
+.profile-time-numbers div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.profile-time-numbers dd {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.profile-time-numbers dt {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.profile-time-subtitle {
+  margin: 22px 0 10px;
+  font-size: 14px;
+}
+.profile-sites,
+.profile-friend-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-sites li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-elevated);
+}
+.profile-sites span,
+.profile-friend-list small {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.profile-friend-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.profile-friend-list a:hover {
+  background: var(--surface-hover);
+}
+.profile-friend-list span {
+  display: grid;
+  min-width: 0;
+}
+.profile-friend-list strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-friends > .text-link {
+  display: inline-block;
+  margin-top: 12px;
+}
 .profile-fandom-section {
   margin-top: 16px;
 }

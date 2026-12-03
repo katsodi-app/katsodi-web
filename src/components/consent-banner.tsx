@@ -1,20 +1,23 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { saveConsent, useConsent } from "@/lib/consent";
 import { useLocale } from "./workspace-provider";
 
 /**
- * Asks once about embedded third-party media. Both choices are equal
- * buttons; nothing third-party loads before a choice. The choice can be
- * changed on /cookies (CookiePreferences).
+ * Asks once about embedded third-party media, with an unticked box for
+ * personalized recommendations (the katsodi_taste cookie). Both media
+ * choices are equal buttons and save the box as it is; nothing third-party
+ * loads and no taste cookie is set before a choice. Changeable on /cookies
+ * (CookiePreferences).
  */
 export function ConsentBanner() {
   const consent = useConsent();
   const pathname = usePathname();
   const { t } = useLocale();
   const c = t.consent;
+  const [personalize, setPersonalize] = useState(false);
   // Not chosen yet: ask. The server (undefined) renders the banner too, so it
   // paints with the page instead of appearing after hydration; a stored
   // choice hides it before first paint (consentBootstrap) and removes it here.
@@ -39,19 +42,31 @@ export function ConsentBanner() {
             {c.learnMore}
           </Link>
         </p>
+        <label className="consent-option">
+          <input
+            type="checkbox"
+            checked={personalize}
+            onChange={(event) => setPersonalize(event.target.checked)}
+          />
+          <span>
+            <strong>{c.personalization}</strong>
+            <small>{c.personalizationHint}</small>
+          </span>
+        </label>
       </div>
       <div className="consent-actions">
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => saveConsent(false)}
+          onClick={() => saveConsent(false, personalize)}
         >
-          {c.necessaryOnly}
+          {/* With the box ticked this is no longer "necessary only". */}
+          {personalize ? c.noPlayers : c.necessaryOnly}
         </button>
         <button
           type="button"
           className="button button-secondary"
-          onClick={() => saveConsent(true)}
+          onClick={() => saveConsent(true, personalize)}
         >
           {c.allowMedia}
         </button>
@@ -66,6 +81,7 @@ export function CookiePreferences() {
   const { t, locale } = useLocale();
   const c = t.consent;
   const allowed = consent?.externalMedia === true;
+  const personalized = consent?.personalization === true;
   return (
     <div className="cookie-preferences brand-surface">
       <fieldset>
@@ -89,10 +105,22 @@ export function CookiePreferences() {
             <small>{c.mediaHint}</small>
           </span>
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={personalized}
+            disabled={consent === undefined}
+            onChange={(event) => saveConsent(allowed, event.target.checked)}
+          />
+          <span>
+            <strong>{c.personalization}</strong>
+            <small>{c.personalizationHint}</small>
+          </span>
+        </label>
       </fieldset>
       <p role="status" className="form-hint">
         {consent
-          ? `${c.saved}: ${allowed ? c.allowedState : c.blockedState} · ${new Intl.DateTimeFormat(
+          ? `${c.saved}: ${allowed ? c.allowedState : c.blockedState}${personalized ? `, ${c.personalizationState}` : ""} · ${new Intl.DateTimeFormat(
               locale,
               { dateStyle: "medium", timeStyle: "short" },
             ).format(new Date(consent.at))}`

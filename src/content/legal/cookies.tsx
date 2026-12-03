@@ -45,6 +45,12 @@ const storage: [string, string, string, string][] = [
     "Keeps an invite link while you sign in.",
     "Until the tab is closed",
   ],
+  [
+    "katsodi_taste",
+    "Cookie, optional (only with your consent)",
+    "Personalized recommendations: ids of rooms and fandoms opened on this device, the sites they play from and visit counts that halve every 14 days. No names or messages. Sent to Katsodi to rank “For you”; deleted when you turn personalization off.",
+    "180 days from the last visit",
+  ],
 ];
 
 export const cookies: LegalDoc = {
@@ -52,8 +58,8 @@ export const cookies: LegalDoc = {
   title: "Cookie Policy",
   summary:
     "Which cookies and browser storage Katsodi uses, why, for how long, and how to control embedded third-party media.",
-  version: "0.2",
-  updated: "2026-11-11",
+  version: "0.3",
+  updated: "2026-12-03",
   sections: [
     {
       id: "what",
@@ -75,8 +81,10 @@ export const cookies: LegalDoc = {
       body: (
         <>
           <p>
-            Katsodi uses only strictly necessary cookies and storage. There are
-            no analytics, advertising or tracking cookies.
+            Katsodi uses strictly necessary cookies and storage, plus one
+            optional cookie for personalized recommendations that is set only
+            if you allow it. There are no analytics, advertising or tracking
+            cookies.
           </p>
           <div
             className="legal-table-wrap"
@@ -110,7 +118,9 @@ export const cookies: LegalDoc = {
           </div>
           <p>
             Necessary storage does not need consent because the site cannot
-            provide what you asked for without it, but you can still delete it
+            provide what you asked for without it. The recommendations cookie
+            is optional: Katsodi asks first (banner and the preferences below),
+            and rooms are still listed without it. You can delete any of it
             in your browser at any time (you will be signed out and local rooms
             will be lost).
           </p>

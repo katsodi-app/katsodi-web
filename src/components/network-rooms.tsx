@@ -63,6 +63,11 @@ import { useRoomSignal } from "@/lib/room-signal";
 import { pingRoomPresence } from "@/lib/server/progression-actions";
 import { PageIntro, StatePanel } from "./page-design";
 import { authorColor } from "@/lib/annotations";
+import { localBotName } from "@/lib/bot-names";
+import { mergeTaste, recommendRooms, type Recommendation } from "@/lib/recommend";
+import { parseTaste, tasteCookie, tasteSignals, recordVisit } from "@/lib/taste";
+import { useConsent } from "@/lib/consent";
+import type { RecommendationInputs } from "@/lib/server/recommendations";
 import type { CSSProperties } from "react";
 import {
   Trash2,
@@ -77,15 +82,112 @@ import {
   MonitorPlay,
 } from "lucide-react";
 
+/** The browser's katsodi_taste cookie, or null. */
+function tasteFromCookie() {
+  const prefix = `${tasteCookie}=`;
+  const found = document.cookie.split("; ").find((c) => c.startsWith(prefix));
+  return found ? parseTaste(decodeURIComponent(found.slice(prefix.length))) : null;
+}
+
+/** A reason key with its values, said in the reader's language. */
+function reasonText(
+  t: ReturnType<typeof useWorkspace>["t"],
+  reason: Recommendation["reason"],
+) {
+  const values: Record<string, string> = { ...reason.values };
+  if (values.category)
+    values.category =
+      (t as unknown as Record<string, string>)[values.category] ||
+      values.category;
+  let text: string = t.network[reason.key];
+  for (const [k, v] of Object.entries(values)) text = text.replace(`{${k}}`, v);
+  return text;
+}
+
+/**
+ * "For you": rooms ranked by recommendRooms from the account's history, the
+ * katsodi_taste cookie (only with consent), who is in each room now and the
+ * reader's language. Ranked after hydration, where language and cookie are known.
+ */
+function ForYou({
+  rooms,
+  inputs,
+  userId,
+  ready,
+}: {
+  rooms: NetworkRoom[];
+  inputs: RecommendationInputs;
+  userId: string | null;
+  ready: boolean;
+}) {
+  const { t, locale, state } = useWorkspace();
+  const consent = useConsent();
+  const followed = state.followed;
+  const personal = consent?.personalization === true;
+  const [picked, setPicked] = useState<Recommendation[]>([]);
+  useEffect(() => {
+    if (!ready) return;
+    const taste = mergeTaste(
+      inputs.account,
+      personal ? tasteSignals(tasteFromCookie()) : null,
+    );
+    // Fandoms followed on this device count like followed ones on the account.
+    for (const id of followed) if (!taste.followed.includes(id)) taste.followed.push(id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Ranked once the browser's language and cookie are known.
+    setPicked(
+      recommendRooms(rooms, {
+        taste,
+        live: inputs.live,
+        locale,
+        userId,
+        limit: 6,
+        fandomName: (id) => fandoms.find((f) => f.id === id)?.name,
+      }),
+    );
+  }, [ready, rooms, inputs, userId, locale, personal, followed]);
+  if (!picked.length) return null;
+  const n = t.network;
+  return (
+    <section className="for-you" aria-labelledby="for-you-title">
+      <div className="for-you-head">
+        <h2 id="for-you-title">{n.forYou}</h2>
+        <p>
+          {inputs.account || personal ? n.forYouHint : n.forYouGuestHint}{" "}
+          <Link href="/cookies#preferences" className="text-link">
+            {t.consent.preferences}
+          </Link>
+        </p>
+      </div>
+      <ul className="for-you-list">
+        {picked.map(({ room, reason }) => (
+          <li key={room.id} style={roomPaletteStyle(room.fandom_id)}>
+            <Link href={`/room/${room.id}`}>
+              <Cover art={room.art} fandomId={room.fandom_id} />
+              <span>
+                <strong>{room.name}</strong>
+                <small>{reasonText(t, reason)}</small>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function NetworkCatalog({
   rooms,
   configured,
   signedIn,
+  userId = null,
+  recommendations,
   error = false,
 }: {
   rooms: NetworkRoom[];
   configured: boolean;
   signedIn: boolean;
+  userId?: string | null;
+  recommendations?: RecommendationInputs;
   error?: boolean;
 }) {
   const { t } = useWorkspace();
@@ -140,6 +242,14 @@ export function NetworkCatalog({
         </p>
       ) : (
         <>
+          {recommendations && !query && format === "all" && (
+            <ForYou
+              rooms={rooms}
+              inputs={recommendations}
+              userId={userId}
+              ready={now > 0}
+            />
+          )}
           <div className="filter-bar">
             <div className="chips">
               {(["all", "video", "music"] as const).map((key) => (
@@ -601,6 +711,15 @@ export function SharedRoom({
     initialResult,
   );
   const roomId = initial.room.id;
+  // Remembers the visit for "For you" (only with personalization consent).
+  useEffect(() => {
+    recordVisit({
+      roomId: initial.room.id,
+      fandomId: initial.room.fandom_id,
+      url: initial.room.url,
+      format: initial.room.format,
+    });
+  }, [initial.room.id, initial.room.fandom_id, initial.room.url, initial.room.format]);
   // Latest applied snapshot, read by the poller to build its `after` cursor.
   const current = useRef<RoomSnapshot | null>(initial);
   // Realtime signals trigger an immediate refresh; polling remains the
@@ -733,7 +852,11 @@ export function SharedRoom({
         {n.unavailable}
       </p>
     );
-  const { room, members, messages, profiles, userId, joined } = snapshot;
+  const { room, members, messages, userId, joined } = snapshot;
+  // Guest bots by their names in this language (src/lib/bot-names.ts).
+  const profiles = snapshot.profiles.map((p) =>
+    localBotName(p, t.native as Record<string, string>),
+  );
   const mine = members.find((m) => m.user_id === userId);
   const canHost = mine?.role === "owner" || mine?.role === "moderator";
   const canSwitch =

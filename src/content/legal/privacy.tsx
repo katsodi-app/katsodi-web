@@ -9,7 +9,7 @@ export const privacy: LegalDoc = {
   summary:
     "How the current version of Katsodi handles accounts, rooms, messages, live media and browser preferences.",
   version: privacyVersion,
-  updated: "2026-11-11",
+  updated: "2026-12-03",
   descriptionOnly: true,
   sections: [
     {
@@ -51,7 +51,8 @@ export const privacy: LegalDoc = {
             </li>
             <li>
               Friend requests, friendships, blocks, progression and fandom
-              suggestions.
+              suggestions. Minutes spent in each room per day, and the time
+              spent in the same room with each friend.
             </li>
             <li>
               Technical request information such as IP address, browser and
@@ -70,8 +71,12 @@ export const privacy: LegalDoc = {
           These records support sign-in, profiles, room access, shared playback,
           conversation, invitations and moderation. Access checks and rate
           limits protect accounts and rooms. Presence signals keep occupied
-          rooms active and support cleanup of inactive rooms. Local preferences
-          remember interface choices.
+          rooms active and support cleanup of inactive rooms. Time in rooms
+          becomes the hours, fandoms and sites on your profile and the time
+          shown next to each friend, and ranks the “For you” rooms for you
+          alone: your history is not shown to other people as a list of rooms,
+          and other people only see how many people are in a public room.
+          Local preferences remember interface choices.
         </p>
       ),
     },
@@ -172,6 +177,8 @@ export const privacy: LegalDoc = {
         <p>
           Authentication cookies keep you signed in. Browser storage remembers
           language, theme, layout, local drafts and embedded-media choices.
+          With your consent, the optional katsodi_taste cookie remembers rooms
+          and fandoms opened on this device for recommendations.
           Clearing site data can remove local information and sign you out.
           Details and controls are in the{" "}
           <Link href="/cookies">Cookie Policy</Link>.

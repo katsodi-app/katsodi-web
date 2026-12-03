@@ -14,12 +14,15 @@ import { initialResult, type ActionResult } from "@/lib/server/contracts";
 import { ActionStatus } from "./account-forms";
 import { PageIntro } from "./page-design";
 import { useWorkspace } from "./workspace-provider";
+import { formatDuration } from "@/lib/time-format";
 
 export type FriendPerson = {
   id: string;
   username: string;
   display_name: string;
   since?: string;
+  /** Seconds spent in the same room (friends only). */
+  seconds?: number;
 };
 export type FriendRequest = {
   id: string;
@@ -54,9 +57,11 @@ function Person({
     display_name: string;
     avatar?: boolean;
     version?: string | null;
+    seconds?: number;
   };
   children?: React.ReactNode;
 }) {
+  const { t, locale } = useWorkspace();
   return (
     <li className="friend-row">
       <UserAvatar
@@ -68,7 +73,18 @@ function Person({
       />
       <Link href={`/profile/${person.username}`} className="friend-name">
         <strong>{person.display_name}</strong>
-        <span>@{person.username}</span>
+        <span>
+          @{person.username}
+          {person.seconds !== undefined &&
+            ` · ${
+              person.seconds >= 60
+                ? t.profileMedia.together.replace(
+                    "{time}",
+                    formatDuration(person.seconds / 60, locale),
+                  )
+                : t.profileMedia.notTogetherYet
+            }`}
+        </span>
       </Link>
       <span className="friend-actions">{children}</span>
     </li>

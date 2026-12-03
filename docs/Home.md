@@ -91,6 +91,8 @@
 - [[docs/Features/Generic Player Discovery]]
 - [[docs/Features/Player Discovery]]
 - [[docs/Features/Native Desktop Client]] — собственное приложение для ПК на C++/Qt Quick: свой интерфейс в дизайне Katsodi, общий сервер через API `/api/native/v1`; в работе.
+- [[docs/Features/Recommendations]] — раздел «Для вас»: один алгоритм для сайта и приложений, причина у каждой комнаты, необязательная cookie katsodi_taste только с согласием.
+- [[docs/Features/Profile Time]] — часы в комнатах, любимые фандомы и сайты в профиле, время вместе с каждым другом.
 - [[docs/Features/Native Shared Browser]] — общий браузер в приложении: работает у хозяина комнаты, управлять могут те, кому он дал доступ.
 - [[docs/Features/Streaming Services]] — Netflix, HBO Max, Prime Video, Disney+ и Crunchyroll в видеокомнате приложения: каждый через свою подписку, таймлайн общий.
 - [[docs/Features/Native Discord Activity]] — статус в Discord: какая музыка играет и в какой комнате смотрят (у приватной — только «Приватная комната»); выключается в настройках.

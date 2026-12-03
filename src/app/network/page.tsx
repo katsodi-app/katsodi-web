@@ -1,12 +1,22 @@
 import { currentAccount } from "@/lib/supabase/server";
 import { networkRoomRecord, type NetworkRoom } from "@/lib/server/network-data";
 import { NetworkCatalog } from "@/components/network-rooms";
+import {
+  recommendationInputs,
+  type RecommendationInputs,
+} from "@/lib/server/recommendations";
 export default async function Page() {
   const { client, user, configured } = await currentAccount();
   if (!client)
     return <NetworkCatalog rooms={[]} configured={false} signedIn={false} />;
   let rooms: NetworkRoom[] = [];
   let failed = false;
+  // Fetched alongside the rooms; ranked in the browser, which knows the
+  // reader's language and the katsodi_taste cookie.
+  const inputs: Promise<RecommendationInputs> = recommendationInputs(
+    client,
+    !!user,
+  ).catch(() => ({ account: null, live: {} }));
   try {
     let query = client
       .from("rooms")
@@ -27,6 +37,8 @@ export default async function Page() {
       rooms={rooms}
       configured={configured}
       signedIn={!!user}
+      userId={user?.id ?? null}
+      recommendations={await inputs}
       error={failed}
     />
   );

@@ -6,13 +6,17 @@ import {
 import { FriendsSignIn } from "@/components/friends-sign-in";
 import { currentAccount } from "@/lib/supabase/server";
 import { claimDailyXp } from "@/lib/server/progression";
+import { loadFriendTime } from "@/lib/server/public-profile";
 export default async function Page() {
   const { client, user } = await currentAccount();
   // No backend: the design-only page explains that the service is coming.
   if (!client) return <FriendsPage />;
   if (!user) return <FriendsSignIn />;
   await claimDailyXp(client);
-  const { data, error } = await client.rpc("friends_overview");
+  const [{ data, error }, time] = await Promise.all([
+    client.rpc("friends_overview"),
+    loadFriendTime(client),
+  ]);
   // Friends migration not applied yet: keep the design-only page.
   if (error || !data || typeof data !== "object") return <FriendsPage />;
   const overview = data as FriendsOverview;
@@ -43,7 +47,10 @@ export default async function Page() {
   return (
     <FriendsWorkspace
       overview={{
-        friends: overview.friends.map(withAvatar),
+        // Most time together first; seconds are 0 before migration 2900.
+        friends: overview.friends
+          .map((person) => ({ ...withAvatar(person), seconds: time[person.id] ?? 0 }))
+          .sort((a, b) => b.seconds - a.seconds),
         incoming: overview.incoming.map(withAvatar),
         outgoing: overview.outgoing.map(withAvatar),
         blocked: overview.blocked.map(withAvatar),

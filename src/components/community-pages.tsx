@@ -3,7 +3,11 @@ import { ProfileProgress } from "./profile-progress";
 import type { Progress } from "@/lib/progression";
 import { ProfileHeader, type ProfileMediaState } from "./profile-media-editor";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { recordVisit } from "@/lib/taste";
+import { formatDuration } from "@/lib/time-format";
+import { UserAvatar } from "./user-avatar";
+import type { FriendWithTime, ProfileStats } from "@/lib/server/public-profile";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -30,6 +34,7 @@ import {
   type FandomRoomsResult,
 } from "./fandom-connections";
 import { BackendNotice } from "./account-forms";
+import { localBotName } from "@/lib/bot-names";
 
 export function FriendsPage() {
   const { t } = useWorkspace();
@@ -174,6 +179,8 @@ export function FandomDetail({
   const { t, state, ready, toggleFandom } = useWorkspace();
   const f = community ?? fandoms.find((item) => item.id === id)!;
   const selected = state.followed.includes(id);
+  // A fandom page counts for "For you" (only with personalization consent).
+  useEffect(() => recordVisit({ fandomId: id }), [id]);
   return (
     <>
       <Link href="/fandoms" className="text-link room-back-link">
@@ -241,9 +248,119 @@ export type PublicProfile = {
   communityFandoms?: { id: string; name: string; category: Category }[];
   /** Null until the progression migration is applied. */
   progress?: Progress | null;
+  /** Time in rooms; null until migration 2900 is applied. */
+  stats?: ProfileStats | null;
+  self?: boolean;
+  /** Your own page: friends, most time together first. */
+  friends?: FriendWithTime[] | null;
+  /** Someone else's page: seconds the two of you spent together. */
+  togetherSeconds?: number | null;
 };
-export function ProfilePage({ profile }: { profile: PublicProfile | null }) {
+
+/** Hours in rooms, watched together, favourite sites (Point 1 of the redesign). */
+function ProfileTime({ profile }: { profile: PublicProfile }) {
   const { t, locale } = useWorkspace();
+  const pm = t.profileMedia;
+  const stats = profile.stats;
+  if (!stats) return null;
+  const time = (minutes: number) => formatDuration(minutes, locale);
+  return (
+    <section className="brand-surface profile-time" aria-labelledby="profile-time-title">
+      <h2 className="section-index" id="profile-time-title">
+        {pm.statsTitle}
+      </h2>
+      {stats.minutes > 0 ? (
+        <>
+          <dl className="profile-time-numbers">
+            <div>
+              <dt>{pm.inRooms}</dt>
+              <dd>{time(stats.minutes)}</dd>
+            </div>
+            <div>
+              <dt>{pm.watchedTogether}</dt>
+              <dd>{time(stats.watch_minutes)}</dd>
+            </div>
+            {profile.togetherSeconds != null && profile.togetherSeconds > 0 && (
+              <div>
+                <dt>{pm.withYou}</dt>
+                <dd>{time(profile.togetherSeconds / 60)}</dd>
+              </div>
+            )}
+          </dl>
+          {stats.sites.length > 0 && (
+            <>
+              <h3 className="profile-time-subtitle">{pm.topSites}</h3>
+              <ul className="profile-sites">
+                {stats.sites.map((site) => (
+                  <li key={site.host}>
+                    <strong>{site.host}</strong>
+                    <span>{time(site.minutes)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      ) : (
+        <p>{pm.noTimeYet}</p>
+      )}
+    </section>
+  );
+}
+
+/** Your friends with the time spent together, on your own profile. */
+function ProfileFriends({ friends }: { friends: FriendWithTime[] }) {
+  const { t, locale } = useWorkspace();
+  const pm = t.profileMedia;
+  return (
+    <section className="brand-surface profile-friends" aria-labelledby="profile-friends-title">
+      <h2 className="section-index" id="profile-friends-title">
+        {pm.friendsTime}
+        <span className="profile-fandom-count">{friends.length}</span>
+      </h2>
+      {friends.length ? (
+        <ul className="profile-friend-list">
+          {friends.slice(0, 8).map((friend) => (
+            <li key={friend.id}>
+              <Link href={`/profile/${friend.username}`}>
+                <UserAvatar
+                  className="friend-avatar"
+                  userId={friend.id}
+                  name={friend.display_name}
+                  available={friend.avatar}
+                  version={friend.version}
+                />
+                <span>
+                  <strong>{friend.display_name}</strong>
+                  <small>
+                    {friend.seconds >= 60
+                      ? pm.together.replace("{time}", formatDuration(friend.seconds / 60, locale))
+                      : pm.notTogetherYet}
+                  </small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t.friends.emptyFriends}</p>
+      )}
+      <Link href="/friends" className="text-link">
+        {pm.allFriends}
+      </Link>
+    </section>
+  );
+}
+export function ProfilePage({
+  profile: stored,
+}: {
+  profile: PublicProfile | null;
+}) {
+  const { t, locale } = useWorkspace();
+  // Guest bot usernames are reserved, so the name list alone identifies them.
+  const profile = stored
+    ? localBotName(stored, t.native as Record<string, string>, true)
+    : null;
   const d = t.design;
   if (!profile)
     return (
@@ -284,6 +401,15 @@ export function ProfilePage({ profile }: { profile: PublicProfile | null }) {
       (item): item is { id: string; name: string; category: Category } =>
         !!item,
     );
+  // No fandoms chosen: show the ones watched most instead (from time in rooms).
+  const watched = favourites.length
+    ? []
+    : (profile.stats?.fandoms || []).flatMap((row) => {
+        const item = fandoms.find((f) => f.id === row.id);
+        return item ? [{ ...item, minutes: row.minutes }] : [];
+      });
+  const shownFandoms: { id: string; name: string; category: Category; minutes?: number }[] =
+    favourites.length ? favourites : watched;
   return (
     <article className="profile-page">
       <ProfileHeader
@@ -322,14 +448,14 @@ export function ProfilePage({ profile }: { profile: PublicProfile | null }) {
         aria-labelledby="profile-fandoms-title"
       >
         <h2 className="section-index" id="profile-fandoms-title">
-          {pm.fandoms}
-          {favourites.length > 0 && (
-            <span className="profile-fandom-count">{favourites.length}</span>
+          {watched.length ? pm.mostWatched : pm.fandoms}
+          {shownFandoms.length > 0 && (
+            <span className="profile-fandom-count">{shownFandoms.length}</span>
           )}
         </h2>
-        {favourites.length ? (
+        {shownFandoms.length ? (
           <ul className="profile-fandom-cards">
-            {favourites.map((item) => (
+            {shownFandoms.map((item) => (
               <li key={item.id}>
                 <Link href={`/fandoms/${item.id}`}>
                   <EditorialImage
@@ -338,7 +464,11 @@ export function ProfilePage({ profile }: { profile: PublicProfile | null }) {
                     className="profile-fandom-poster"
                   />
                   <strong>{item.name}</strong>
-                  <span>{t[item.category]}</span>
+                  <span>
+                    {item.minutes
+                      ? formatDuration(item.minutes, locale)
+                      : t[item.category]}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -347,6 +477,8 @@ export function ProfilePage({ profile }: { profile: PublicProfile | null }) {
           <p>{pm.noFandoms}</p>
         )}
       </section>
+      <ProfileTime profile={profile} />
+      {profile.self && profile.friends && <ProfileFriends friends={profile.friends} />}
       {profile.progress && <ProfileProgress progress={profile.progress} />}
       <div className="page-intro-actions">
         <Link href="/network" className="button button-primary">

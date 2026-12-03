@@ -6,7 +6,7 @@
       "localStorage": [
         {
           "name": "katsodi.consent",
-          "value": "{\"v\":1,\"externalMedia\":true,\"at\":\"2026-11-06T00:00:00.000Z\"}"
+          "value": "{\"v\":2,\"externalMedia\":true,\"personalization\":false,\"at\":\"2026-11-06T00:00:00.000Z\"}"
         }
       ]
     }

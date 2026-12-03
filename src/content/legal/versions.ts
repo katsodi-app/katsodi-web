@@ -4,4 +4,4 @@
  * privacy_version), so a future major version can ask users to accept again.
  */
 export const termsVersion = "0.4";
-export const privacyVersion = "0.4";
+export const privacyVersion = "0.5";

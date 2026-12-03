@@ -60,9 +60,7 @@ test("documents show only provided owner facts and working contents", async ({
   await expect(page.locator(".legal-draft")).toHaveCount(0);
   await expect(page.locator(".legal-placeholder")).toHaveCount(0);
   await expect(page.locator(".legal-meta")).not.toContainText("вступ");
-  await expect(page.locator(".legal-body")).not.toContainText(
-    "Почтовый адрес",
-  );
+  await expect(page.locator(".legal-body")).not.toContainText("Почтовый адрес");
   await expect(
     page.locator('.legal-body a[href="mailto:info.katsodi@gmail.com"]').first(),
   ).toBeVisible();
@@ -96,7 +94,9 @@ test("contacts are shared across requests without inventing a company or data re
 }) => {
   await page.goto("/contact");
   await expect(page.locator(".legal-body")).toContainText("Польша");
-  await expect(page.locator(".legal-body")).not.toContainText(/Оператор:|Operator:/);
+  await expect(page.locator(".legal-body")).not.toContainText(
+    /Оператор:|Operator:/,
+  );
   await expect(page.locator(".legal-body")).toContainText(
     "незарегистрированный проект",
   );
@@ -107,13 +107,17 @@ test("contacts are shared across requests without inventing a company or data re
   await expect(page.locator("#children")).toContainText("от 16 лет");
   await expect(page.locator(".legal-placeholder")).toHaveCount(0);
   await expect(page.locator(".legal-draft")).toHaveCount(0);
-  await expect(page.locator(".legal-body")).not.toContainText(/Оператор:|Operator:/);
+  await expect(page.locator(".legal-body")).not.toContainText(
+    /Оператор:|Operator:/,
+  );
   await expect(page.locator("#controller")).toHaveCount(0);
   await expect(page.locator(".legal-toc a")).toHaveCount(17);
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(page.locator("#children")).toContainText("aged 16 and over");
   await expect(page.locator(".legal-placeholder")).toHaveCount(0);
-  await expect(page.locator(".legal-body")).not.toContainText(/Оператор:|Operator:/);
+  await expect(page.locator(".legal-body")).not.toContainText(
+    /Оператор:|Operator:/,
+  );
   await page.getByRole("button", { name: "RU", exact: true }).click();
   await page.goto("/copyright");
   await expect(page.locator("#embeds")).toContainText(
@@ -205,9 +209,12 @@ test.describe("first visit without a cookie choice", () => {
       page.locator('iframe[src*="open.spotify.com/embed"]'),
     ).toHaveCount(1);
     await page.goto("/cookies");
-    await page
-      .getByRole("checkbox", { name: /Встроенные плееры и сайты/ })
-      .uncheck();
+    // Unticked until the saved choice loads: uncheck() would do nothing.
+    const allowed = page.getByRole("checkbox", {
+      name: /Встроенные плееры и сайты/,
+    });
+    await expect(allowed).toBeChecked();
+    await allowed.uncheck();
     await page.goto(`/music/${track.slug}`);
     await expect(page.locator('iframe[src*="spotify.com"]')).toHaveCount(0);
   });
@@ -236,6 +243,51 @@ test.describe("first visit without a cookie choice", () => {
     expect(violations).toEqual([]);
     await banner.getByRole("button", { name: "Разрешить плееры" }).click();
     await expect(banner).toHaveCount(0);
+  });
+
+  test("personalized recommendations are asked for, off by default, and remembered only with consent", async ({
+    page,
+    context,
+  }) => {
+    const taste = async () =>
+      (await context.cookies()).find((c) => c.name === "katsodi_taste");
+    await page.goto("/fandoms/anime-1");
+    const banner = page.getByRole("region", { name: "Встроенные плееры" });
+    const box = banner.getByRole("checkbox", {
+      name: /Персональные рекомендации/,
+    });
+    await expect(box).not.toBeChecked();
+    // Ticking it renames "necessary only", which would no longer be true.
+    await box.check();
+    await expect(
+      banner.getByRole("button", { name: "Без плееров" }),
+    ).toBeVisible();
+    await box.uncheck();
+    await banner.getByRole("button", { name: "Только необходимые" }).click();
+    await page.goto("/fandoms/anime-2");
+    expect(await taste()).toBeUndefined();
+
+    await page.goto("/cookies#preferences");
+    const setting = page.getByRole("checkbox", {
+      name: /Персональные рекомендации/,
+    });
+    await expect(setting).not.toBeChecked();
+    await setting.check();
+    await expect(
+      page.locator(".cookie-preferences [role=status]"),
+    ).toContainText("рекомендации включены");
+    await page.goto("/fandoms/anime-1");
+    await expect
+      .poll(async () => (await taste())?.value ?? "")
+      .toContain("anime-1");
+    // Withdrawing deletes it.
+    await page.goto("/cookies");
+    const withdraw = page.getByRole("checkbox", {
+      name: /Персональные рекомендации/,
+    });
+    await expect(withdraw).toBeChecked();
+    await withdraw.uncheck();
+    await expect.poll(async () => await taste()).toBeUndefined();
   });
 });
 
