@@ -39,6 +39,7 @@ No interface. Startup prints the address and the route count, and warns when Sup
 - `GET player`: the provider player page for the app's helper (see [[docs/en/Features/Native Desktop Client]]).
 - New routes on 2026-11-13, shared by the website and the server: `POST rooms/{id}/playback` (`updatePlayback`), `DELETE rooms/{id}/queue/{item}` (`removeFromQueue`), `POST rooms/{id}/queue/{item}/play` (`playFromQueue`).
 
+- `GET rooms`: open rooms (up to 50, `{ rooms, signedIn, live }`); `live` is how many people are in each open public room now (`{ id: count }`, empty when the count is unavailable), through the shared `liveRooms` (see [[docs/en/Features/Server Rooms]]). An app given no `live` simply shows no count.
 - Friends and profiles: `GET friends`, `POST friends/requests`, `POST|DELETE friends/requests/{id}`, `POST people/{user}`, `GET profiles/{username}`.
 - Music: `GET music` (guests too), `POST music/listen` (`{ url, title?, room? }` → `{ roomId }`, the shared `openMusicRoom` operation).
 - Invitations and moderation: `POST rooms/{id}/invites` (owner; `{ invite: { id, token, link } }`, `link` only when `NEXT_PUBLIC_APP_URL` is set), `DELETE rooms/{id}/invites/{invite}`, `POST invites/redeem` (`{ token }` → `{ roomId }`, the shared `redeemInviteToken` operation), `POST rooms/{id}/members/{user}` (`{ operation }`: kick, promote, demote, leave, close; the website's `moderateRoom` action).

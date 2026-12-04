@@ -38,6 +38,7 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/native, katsodi/api]
 - `GET player` — страница плеера провайдера для помощника приложения (см. [[docs/Features/Native Desktop Client]]).
 - Новые маршруты 2026-11-13, общие для сайта и сервера: `POST rooms/{id}/playback` (`updatePlayback`), `DELETE rooms/{id}/queue/{item}` (`removeFromQueue`), `POST rooms/{id}/queue/{item}/play` (`playFromQueue`).
 
+- `GET rooms` — открытые комнаты (до 50, `{ rooms, signedIn, live }`): `live` — сколько людей сейчас в каждой открытой публичной комнате (`{ id: число }`, пусто, если счёт недоступен), через общий `liveRooms` (см. [[docs/Features/Server Rooms]]). Приложение без `live` просто не показывает счёт.
 - Друзья и профили: `GET friends`, `POST friends/requests`, `POST|DELETE friends/requests/{id}`, `POST people/{user}`, `GET profiles/{username}`.
 - Музыка: `GET music` (гостям тоже), `POST music/listen` (`{ url, title?, room? }` → `{ roomId }`, общая операция `openMusicRoom`).
 - Приглашения и модерация: `POST rooms/{id}/invites` (владелец; `{ invite: { id, token, link } }`, `link` — только при заданном `NEXT_PUBLIC_APP_URL`), `DELETE rooms/{id}/invites/{invite}`, `POST invites/redeem` (`{ token }` → `{ roomId }`, общая операция `redeemInviteToken`), `POST rooms/{id}/members/{user}` (`{ operation }`: kick, promote, demote, leave, close; действие сайта `moderateRoom`).

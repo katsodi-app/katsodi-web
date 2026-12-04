@@ -1,5 +1,4 @@
-import { currentAccount } from "@/lib/supabase/server";
-import { networkRoomRecord } from "@/lib/server/network-data";
+import { liveRooms } from "@/lib/server/live-rooms";
 import { createRoom } from "@/lib/server/room-operations";
 import {
   actionErrorCode,
@@ -14,23 +13,17 @@ export const runtime = "nodejs";
 /**
  * Open shared rooms, newest first (at most 50), as the website's catalogue
  * shows them: guests see public rooms only; RLS decides what a signed-in
- * account may read.
+ * account may read. `live` counts the people in each open public room now
+ * (room id -> count; empty when the count is unavailable).
  */
 export async function GET(request: Request) {
   return nativeRoute(request, "optional", async (requestId) => {
-    const { client, user } = await currentAccount();
-    if (!client) return nativeError("not_configured", requestId);
-    let query = client
-      .from("rooms")
-      .select("*")
-      .is("closed_at", null)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (!user) query = query.eq("visibility", "public");
-    const { data, error } = await query;
-    const parsed = networkRoomRecord.array().safeParse(data);
-    if (error || !parsed.success) return nativeError("unavailable", requestId);
-    return nativeOk({ rooms: parsed.data, signedIn: !!user }, requestId);
+    const result = await liveRooms(50);
+    if (result.status === "unconfigured")
+      return nativeError("not_configured", requestId);
+    if (result.status === "error") return nativeError("unavailable", requestId);
+    const { rooms, signedIn, live } = result;
+    return nativeOk({ rooms, signedIn, live }, requestId);
   });
 }
 
