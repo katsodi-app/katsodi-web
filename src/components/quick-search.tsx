@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -121,12 +121,17 @@ export function QuickSearch() {
               <X size={16} />
             </button>
           )}
+          {/* Phones show the word, as a full-screen sheet's Close; wider
+              screens keep the icon. The word is part of the accessible name. */}
           <button
-            className="quick-search-clear"
+            className="quick-search-clear quick-search-close"
             onClick={close}
             aria-label={t.closeSearch}
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
+            <span className="quick-search-close-text" aria-hidden="true">
+              {t.searchClose}
+            </span>
           </button>
         </div>
         <div className="quick-search-filters">
@@ -171,45 +176,64 @@ export function QuickSearch() {
               <p>{t.noSearchResults}</p>
             </div>
           )}
-          {results.map((item) => (
-            <Link
-              href={item.href}
-              key={`${item.type}:${item.id}`}
-              className="search-result-row"
-              onClick={(e) => {
-                if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                  const room = state.rooms.find((room) => room.id === item.id);
-                  if (item.type === "room" && room)
-                    setActiveCompanion({
-                      id: room.id,
-                      title: room.name,
-                      artist: t.local,
-                      fandomId: room.fandomId,
-                      sourceUrl: room.url,
-                      art: assets.vinyl.src,
-                    });
-                  close();
-                }
-              }}
-            >
-              <div className="row-art">
-                {item.type === "room" ? (
-                  <RoomVinyl fandomId={item.fandomId} />
-                ) : item.art ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- Provider thumbnail, fixed-size search row.
-                  <img src={item.art} alt="" loading="lazy" decoding="async" />
-                ) : (
-                  <Sparkles size={18} />
-                )}
-              </div>
-              <div className="row-info">
-                <div className="row-title">{item.title}</div>
-                <div className="row-subtitle">{item.subtitle}</div>
-              </div>
-              <span className="row-action" aria-hidden="true">
-                <ArrowUpRight size={16} />
-              </span>
-            </Link>
+          {results.map((item, index) => (
+            <Fragment key={`${item.type}:${item.id}`}>
+              {/* Results come ordered by kind; on "All" each kind is named
+                  so the scope of every row is visible. */}
+              {filter === "all" && item.type !== results[index - 1]?.type && (
+                <h3 className="search-group-title">
+                  {item.type === "room"
+                    ? t.searchFilterRooms
+                    : item.type === "music"
+                      ? t.searchFilterMusic
+                      : t.searchFilterFandoms}
+                </h3>
+              )}
+              <Link
+                href={item.href}
+                className="search-result-row"
+                onClick={(e) => {
+                  if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                    const room = state.rooms.find(
+                      (room) => room.id === item.id,
+                    );
+                    if (item.type === "room" && room)
+                      setActiveCompanion({
+                        id: room.id,
+                        title: room.name,
+                        artist: t.local,
+                        fandomId: room.fandomId,
+                        sourceUrl: room.url,
+                        art: assets.vinyl.src,
+                      });
+                    close();
+                  }
+                }}
+              >
+                <div className="row-art">
+                  {item.type === "room" ? (
+                    <RoomVinyl fandomId={item.fandomId} />
+                  ) : item.art ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- Provider thumbnail, fixed-size search row.
+                    <img
+                      src={item.art}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <Sparkles size={18} />
+                  )}
+                </div>
+                <div className="row-info">
+                  <div className="row-title">{item.title}</div>
+                  <div className="row-subtitle">{item.subtitle}</div>
+                </div>
+                <span className="row-action" aria-hidden="true">
+                  <ArrowUpRight size={16} />
+                </span>
+              </Link>
+            </Fragment>
           ))}
         </div>
       </div>

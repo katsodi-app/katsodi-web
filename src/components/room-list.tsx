@@ -1,6 +1,8 @@
 "use client";
 import { matchesSearch } from "@/lib/search";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import type { LiveRooms } from "@/lib/server/live-rooms";
+import { HomeLiveRooms, HomeLiveRoomsLoading } from "./home-live-rooms";
 import { HomeMusic } from "./home-music";
 import Link from "next/link";
 import {
@@ -25,10 +27,13 @@ export function RoomList({
   home = false,
   saved = false,
   initialFormat = "all",
+  live,
 }: {
   home?: boolean;
   saved?: boolean;
   initialFormat?: string;
+  /** Home only: the open shared rooms, streamed from the server. */
+  live?: Promise<LiveRooms>;
 }) {
   const { t, state, ready } = useWorkspace();
   const [query, setQuery] = useState("");
@@ -81,6 +86,11 @@ export function RoomList({
       )}
       {home && (
         <>
+          {live && (
+            <Suspense fallback={<HomeLiveRoomsLoading />}>
+              <HomeLiveRooms data={live} />
+            </Suspense>
+          )}
           <HeroCarousel />
           <HomeQuickLinks />
           <HomeMusic />
@@ -145,7 +155,9 @@ export function RoomList({
         ) : (
           <Empty
             title={saved ? t.noSaved : t.noResults}
-            description={saved ? t.noSavedHint : t.noResultsHint}
+            description={
+              saved ? t.noSavedHint : query ? t.noResultsHint : t.noRoomsHint
+            }
             href={saved ? "/rooms" : undefined}
             action={saved ? t.seeAll : undefined}
           />

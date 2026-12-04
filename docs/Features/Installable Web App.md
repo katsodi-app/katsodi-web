@@ -34,8 +34,8 @@ tags: [katsodi/feature, katsodi/pwa]
 
 ## Техническая реализация
 - `src/app/manifest.ts` → `/manifest.webmanifest`: id `/`, старт `/home`, scope `/`, `standalone`, цвета холста Obsidian, значки 192/512 и maskable 512. `src/app/layout.tsx` добавляет цвет темы, значок Apple и `appleWebApp`.
-- Значки получаются из `src/app/icon.svg` командой `npm run icons` (`scripts/generate-app-icons.mjs`) в `public/icons/` (и значки настольного приложения).
-- `public/sw.js` (собственный, около 80 строк, без библиотек): заранее кэширует `/offline/index.html`, два набора Manrope и один значок в `katsodi-offline-v1`; отвечает офлайн-страницей на неудавшуюся загрузку страницы; другие запросы не трогает.
+- Значки получаются из `src/app/icon.svg` командой `npm run icons` (`scripts/generate-app-icons.mjs`) в `public/icons/`, `src/app/favicon.ico` для вкладок браузера (и значки настольного приложения). Логотип — значок звуковой волны из шапки сайта (AudioLines) акцентного цвета на холсте Obsidian; `src/app/layout.tsx` явно ссылается на `/icon.svg`, потому что поле `icons` скрывает файловый значок.
+- `public/sw.js` (собственный, около 80 строк, без библиотек): заранее кэширует `/offline/index.html`, два набора Manrope и один значок в `katsodi-offline-v2`; отвечает офлайн-страницей на неудавшуюся загрузку страницы; другие запросы не трогает.
 - `public/offline/index.html` создаётся командой `npm run offline:build` из строк раздела `desktop` в `src/lib/i18n.ts` и палитр `src/app/signal.css`; модульный тест падает, если сохранённый файл устарел.
 - `src/lib/platform/install.ts` (состояние установки, регистрация) и `src/components/platform-runtime.tsx` (подключён в корневом layout).
 

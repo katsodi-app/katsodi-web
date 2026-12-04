@@ -18,6 +18,7 @@ import "./signal.css";
 import "./profile-settings.css";
 import "./music-library.css";
 import "./platform-ux.css";
+import "./mobile-home.css";
 import "./room-studio.css";
 import "./overview.css";
 import "./site-footer.css";
@@ -27,7 +28,13 @@ export const metadata: Metadata = {
     "Собирайтесь с друзьями, чтобы вместе смотреть и слушать. Watch, listen, and spend time together.",
   // Installable web app (src/app/manifest.ts); iOS reads these instead.
   appleWebApp: { capable: true, title: "Katsodi", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // The header logo (AudioLines) on the Obsidian canvas. favicon.ico is
+  // linked by its file; setting `icons` here hides app/icon.svg, so it is
+  // named explicitly for browsers that prefer a sharp vector icon.
+  icons: {
+    icon: { url: "/icon.svg", type: "image/svg+xml" },
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 export const viewport: Viewport = { themeColor: "#0c0e11" };
 export default function RootLayout({

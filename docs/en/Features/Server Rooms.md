@@ -3,7 +3,7 @@ title: "Server Rooms"
 type: feature
 status: code-ready-awaiting-infrastructure
 created: 2026-11-01
-updated: 2026-11-04
+updated: 2026-12-04
 tags: [katsodi/feature, katsodi/backend]
 ---
 
@@ -23,6 +23,8 @@ Guests view public rooms; verified users create/join; owners and moderators mana
 
 /network lists accessible public rooms and the user's private rooms; /network/create creates rooms; /room/[UUID] displays a server room. Local /rooms and drafts remain available.
 
+Home (/home) opens with a "Shared rooms" shelf: up to 12 of the newest open rooms, those with people inside first, and an "All rooms" link to /network. Guests see public rooms only; signed-in readers see what RLS allows.
+
 ## Behavior
 
 Room-plus-owner creation is atomic. Private rooms require invitations. Removed participants cannot return through public joining or new invitations. Owners cannot leave/remove themselves through ordinary moderation. Anyone who left returns as an ordinary member: a moderator role is not restored on rejoin (migration 20261104000700_rejoin_role_reset.sql).
@@ -30,6 +32,8 @@ Room-plus-owner creation is atomic. Private rooms require invitations. Removed p
 ## Interface and states
 
 Explicit server badge, member/role list and confirmed join/leave/close/kick/promote/demote actions. Sources open separately; voice/playback are not simulated.
+
+Home shelf: under each cover, "Inside: N" from public_room_live (public rooms only, and only when someone is there); otherwise the format and fandom, or "Private". Rooms stream in (Suspense) behind placeholder covers; a failed read shows "The server is unavailable…" with a link to /network instead of an empty list; without a configured server there is no shelf. Code: src/lib/server/live-rooms.ts, src/components/home-live-rooms.tsx.
 
 ## Implementation
 

@@ -15,7 +15,7 @@
  *
  * Bump CACHE when the precached files change.
  */
-const CACHE = "katsodi-offline-v1";
+const CACHE = "katsodi-offline-v2";
 const OFFLINE_URL = "/offline/index.html";
 const PRECACHE = [
   OFFLINE_URL,
