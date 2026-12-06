@@ -2,6 +2,18 @@
 
 > English · [[docs/Verification|Russian original]]
 
+## Unified room: sync, volume, search elsewhere, phone, 2026-12-06 (evening)
+
+Scope: [[docs/en/Features/Unified Room]].
+
+- npm run lint (0 errors), npm run typecheck, npm run docs:check, NEXT_DIST_DIR=.next-audit npm run build passed; the next-env.d.ts/tsconfig.json side effects were reverted.
+- npm run unit: **574/574**, 89 files (new playback checks: 0.75 s tolerance, catchUpRate, nextLead, seekJump). Two files timed out while the apps were building; they passed alone and in a second full run.
+- npm run e2e (desktop and mobile): 390 passed, 42 failed on navigation timeouts while the installer was building, 45 did not run; `--last-failed`: **87/87**.
+- Edge (Playwright): the app player page on katsodi.watch and the new local one reach "ready" with YouTube; the local one plays and accepts rate(1.1).
+- Windows: native:build, tst_core passed; room captures at 1000×680 and 1150×700: the tabs fold into icons and the stage stays clear of the chat. Installer Katsodi-Setup-0.1.0.exe from windows-release. The player helper (WebView2) does not start in the test environment (runtime error), so the in-app players were not checked here. A player that loads for more than 6 s now shows its window (a consent page or robot check can be seen and answered).
+- Android: :app:testDebugUnitTest (new TimelineSync and ScreenShare tests) and assembleDebug passed. Screen sharing fps, first connection and full screen were not checked on a device.
+- Not checked: sync between real devices; VK, Yandex and web search open in the external browser and their results were not checked.
+
 ## Unified room (website, Windows, Android), 2026-12-06
 
 Scope: [[docs/en/Features/Unified Room]].

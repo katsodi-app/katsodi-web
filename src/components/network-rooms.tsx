@@ -1519,16 +1519,17 @@ export function SharedRoom({
                   {n.members} · {members.length}
                 </h2>
                 <label className="members-hide-bots">
-                  <input
-                    type="checkbox"
-                    checked={hideBots}
-                    onChange={(event) => changeHideBots(event.target.checked)}
-                  />
-                  <KIcon name="robot" size={15} />
+                  <KIcon name="robot" size={18} />
                   <span>
                     {n.membersHideBots}
                     <small>{n.chatHideBotsHint}</small>
                   </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={hideBots}
+                    onChange={(event) => changeHideBots(event.target.checked)}
+                  />
                 </label>
                 <ul className="member-list">
                   {members.map((member) => (

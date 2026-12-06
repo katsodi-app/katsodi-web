@@ -1277,6 +1277,37 @@ polyline.demo-highlighter {
   margin: var(--space-2) 0 0;
   font-size: var(--text-base);
 }
+/* Under the results: the same words on VK Video, Yandex Video and Google. */
+.room-search-elsewhere {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+}
+.room-search-elsewhere h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.room-search-elsewhere p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.room-search-elsewhere small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.room-search-elsewhere-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.room-search-elsewhere-links .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 .room-services-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1699,8 +1730,8 @@ polyline.demo-highlighter {
 }
 .members-hide-bots {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
   margin: 0 0 var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-md);
@@ -1708,8 +1739,56 @@ polyline.demo-highlighter {
   font-size: var(--text-sm);
   cursor: pointer;
 }
+.members-hide-bots > svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
 .members-hide-bots span {
   display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+/* A switch (the global input rule would make the checkbox a 46 px box). */
+.members-hide-bots input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 40px;
+  min-width: 40px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.members-hide-bots input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+.members-hide-bots input[type="checkbox"]:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.members-hide-bots input[type="checkbox"]:checked::after {
+  transform: translateX(16px);
+  background: var(--primary-foreground);
+}
+.members-hide-bots input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .members-hide-bots small {
   color: var(--muted-foreground);

@@ -15,6 +15,33 @@ type SearchState =
   | { phase: "failed" }
   | { phase: "signin" };
 
+/**
+ * Where else to look (opened on this device: VK Video searches only for a
+ * signed-in person, and search engines refuse programs, so the server does
+ * not search them).
+ */
+export function elsewhereLinks(query: string) {
+  const q = encodeURIComponent(query.trim());
+  return [
+    {
+      key: "vk",
+      url: q ? `https://vkvideo.ru/?q=${q}` : "https://vkvideo.ru/",
+    },
+    {
+      key: "yandex",
+      url: q
+        ? `https://yandex.ru/video/search?text=${q}`
+        : "https://yandex.ru/video/",
+    },
+    {
+      key: "web",
+      url: q
+        ? `https://www.google.com/search?tbm=vid&q=${q}`
+        : "https://www.google.com/",
+    },
+  ] as const;
+}
+
 function duration(seconds: number) {
   const h = Math.floor(seconds / 3600),
     m = Math.floor((seconds % 3600) / 60),
@@ -26,7 +53,9 @@ function duration(seconds: number) {
 /**
  * The room's Search tab: videos from YouTube and Rutube (the same lookup as
  * the apps); a click puts one in the room's queue, which every member may
- * do. Starting it stays with the host, as with any queued link.
+ * do. Starting it stays with the host, as with any queued link. Under the
+ * results: VK Video, Yandex Video and Google with the same words, opened on
+ * this device, and where to paste what is found there.
  */
 export function RoomSearch({
   roomId,
@@ -185,6 +214,37 @@ export function RoomSearch({
             );
           })}
         </ul>
+      )}
+      {state.phase !== "loading" && (
+        <section
+          className="room-search-elsewhere"
+          aria-labelledby="room-search-elsewhere"
+        >
+          <h3 id="room-search-elsewhere">{n.searchTabElsewhere}</h3>
+          <p>{n.searchTabElsewhereHint}</p>
+          <div className="room-search-elsewhere-links">
+            {elsewhereLinks(query).map((link) => (
+              <a
+                key={link.key}
+                className="button button-secondary button-small"
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <KIcon
+                  name={link.key === "web" ? "globe" : "video"}
+                  size={15}
+                />
+                {link.key === "vk"
+                  ? n.searchTabVk
+                  : link.key === "yandex"
+                    ? n.searchTabYandex
+                    : n.searchTabWeb}
+              </a>
+            ))}
+          </div>
+          <small>{n.searchTabElsewhereWhy}</small>
+        </section>
       )}
       <p className="room-search-note">{n.searchTabMembersHint}</p>
     </section>

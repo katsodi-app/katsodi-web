@@ -14,7 +14,9 @@
  *
  * window.katsodi:
  *   load(generation, kind, sourceUrl, controls)  validates and embeds
- *   play() pause() seek(seconds) volume(0..100) unload()
+ *   play() pause() seek(seconds) volume(0..100) rate(0.85..1.15) unload()
+ *   (rate: a gentle catch-up the room's sync uses instead of a seek, where
+ *   the player supports it; 1 is normal speed)
  *   poll() -> { generation, ready, playing, position, duration, error, events[] }
  */
 
@@ -33,6 +35,9 @@ const SCRIPT = String.raw`
   const message = document.getElementById("message");
   let generation = 0, adapter = null, ready = false, playing = false, error = "";
   let duration = 0, position = 0, events = [];
+  // When position was sampled (poll() extrapolates while playing, so the
+  // room's sync sees where the player is now, not up to half a second ago).
+  let sampledAt = 0;
   // What plays, as the provider describes it (SoundCloud: the performer,
   // cover and length of the current sound), or null.
   let meta = null;
@@ -130,6 +135,13 @@ const SCRIPT = String.raw`
     return {
       play: () => player.playVideo(), pause: () => player.pauseVideo(),
       seek: (s) => player.seekTo(s, true), volume: (v) => player.setVolume(v),
+      // YouTube offers a fixed list of speeds: the closest one near normal, if any.
+      rate: (r) => {
+        const near = (player.getAvailablePlaybackRates ? player.getAvailablePlaybackRates() : [1])
+          .filter((x) => x >= 0.85 && x <= 1.15)
+          .reduce((best, x) => (Math.abs(x - r) < Math.abs(best - r) ? x : best), 1);
+        if (player.getPlaybackRate && player.getPlaybackRate() !== near) player.setPlaybackRate(near);
+      },
       time: async () => player.getCurrentTime() || 0, length: async () => player.getDuration() || 0,
       destroy: () => player.destroy(),
       kind: "youtube", reusable: true, player, holder, controls,
@@ -152,6 +164,7 @@ const SCRIPT = String.raw`
     return {
       play: () => player.play().catch(() => fail("blocked", mine)), pause: () => player.pause().catch(() => {}),
       seek: (s) => player.setCurrentTime(s).catch(() => {}), volume: (v) => player.setVolume(v / 100).catch(() => {}),
+      rate: (r) => player.setPlaybackRate(r).catch(() => {}),
       time: () => player.getCurrentTime().catch(() => 0), length: () => player.getDuration().catch(() => 0),
       destroy: () => player.destroy().catch(() => {}),
     };
@@ -537,6 +550,7 @@ const SCRIPT = String.raw`
     return {
       play: () => el.play().catch(() => fail("blocked", mine)), pause: () => el.pause(),
       seek: (s) => { if (!live()) el.currentTime = s; }, volume: (v) => { el.volume = v / 100; },
+      rate: (r) => { if (!live()) el.playbackRate = r; },
       time: async () => (live() ? 0 : el.currentTime || 0), length: async () => (live() ? 0 : el.duration || 0),
       destroy: () => { el.pause(); el.removeAttribute("src"); el.load(); stage.replaceChildren(); },
     };
@@ -557,16 +571,16 @@ const SCRIPT = String.raw`
   setInterval(async () => {
     const current = adapter, mine = generation;
     if (!current) return;
-    try { const t = await current.time(); if (mine === generation) position = t; } catch {}
+    try { const t = await current.time(); if (mine === generation) { position = t; sampledAt = performance.now(); } } catch {}
     if (!duration) { try { const d = await current.length(); if (mine === generation) duration = d; } catch {} }
-  }, 500);
+  }, 250);
   // keep: the next source is of the same kind and reuses this player.
   function unload(keep) {
     generation += 1;
     reuse = keep && adapter && adapter.reusable ? adapter : null;
     if (adapter && !reuse) { try { adapter.destroy(); } catch {} }
     if (!reuse) stage.replaceChildren();
-    adapter = null; ready = false; playing = false; error = ""; duration = 0; position = 0; events = []; meta = null; press = false;
+    adapter = null; ready = false; playing = false; error = ""; duration = 0; position = 0; sampledAt = 0; events = []; meta = null; press = false;
   }
   window.katsodi = Object.freeze({
     load(next, kind, source, controls) {
@@ -586,11 +600,15 @@ const SCRIPT = String.raw`
     pause() { if (adapter) adapter.pause(); },
     seek(s) { s = Number(s); if (adapter && isFinite(s) && s >= 0 && s <= 172800) adapter.seek(s); },
     volume(v) { v = Number(v); if (adapter && isFinite(v)) adapter.volume(Math.max(0, Math.min(100, v))); },
+    rate(r) { r = Number(r); if (adapter && adapter.rate && isFinite(r)) adapter.rate(Math.max(0.85, Math.min(1.15, r))); },
     unload: () => unload(false),
     // Synchronous: the helper's runJavaScript does not await promises, so
     // the position is sampled by the timer below and read here.
     poll() {
-      const out = { generation, ready, playing, position, duration, error, events, codecs, meta };
+      // Where the player is now: the last sample moved on by the time since.
+      const since = playing && sampledAt ? Math.min(1, (performance.now() - sampledAt) / 1000) : 0;
+      const now = duration > 0 ? Math.min(duration, position + since) : position;
+      const out = { generation, ready, playing, position: now, duration, error, events, codecs, meta, rate: true };
       if (press) { out.press = { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2) }; press = false; }
       events = [];
       return JSON.stringify(out);

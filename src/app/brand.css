@@ -1567,6 +1567,69 @@
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
+/* The player's volume, top-left over the picture for everyone (members get
+   the provider's player without its own controls). The slider opens on
+   hover or focus; touch screens show it all the time. */
+.synced-player .player-volume {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 62%);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+.synced-player .player-volume-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.synced-player .player-volume-button:hover {
+  background: rgb(255 255 255 / 14%);
+}
+.synced-player .player-volume-button:focus-visible,
+.synced-player .player-volume input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.synced-player .player-volume input[type="range"] {
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  accent-color: var(--primary);
+  transition:
+    width 0.18s ease,
+    opacity 0.18s ease;
+}
+.synced-player .player-volume.is-open input[type="range"] {
+  width: 110px;
+  margin-right: 8px;
+  opacity: 1;
+}
+@media (hover: none) {
+  .synced-player .player-volume input[type="range"] {
+    width: 96px;
+    margin-right: 8px;
+    opacity: 1;
+  }
+}
 .room-player .sync-status,
 .room-player .sync-error {
   margin: 0;

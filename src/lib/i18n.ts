@@ -188,6 +188,14 @@ const roomCopy = {
     searchTabLive: "Эфир",
     searchTabMembersHint:
       "Добавлять в очередь могут все участники; включает видео хозяин или модератор.",
+    searchTabElsewhere: "Искать в других местах",
+    searchTabElsewhereHint:
+      "Нет нужного видео? Найди его на VK Видео, в Яндекс Видео или Google, скопируй ссылку и вставь её в очередь на вкладке «Плеер». Ссылку, которую плеер не берёт, можно показать экраном или открыть в общем браузере.",
+    searchTabElsewhereWhy:
+      "Эти сайты открываются у тебя: VK Видео ищет только после входа, а поисковики не отвечают программам, поэтому Katsodi не ищет там сам.",
+    searchTabVk: "VK Видео",
+    searchTabYandex: "Яндекс Видео",
+    searchTabWeb: "Google",
     browserHostAppOnly:
       "Запустить общий браузер можно только в приложении Katsodi для Windows. Здесь его видно, когда хозяин запустит его, а управлять можно с его разрешения.",
     browserHostPhoneNote:
@@ -248,6 +256,14 @@ const roomCopy = {
     searchTabLive: "Live",
     searchTabMembersHint:
       "Every member can add to the queue; the host or a moderator starts the video.",
+    searchTabElsewhere: "Search elsewhere",
+    searchTabElsewhereHint:
+      "Can't find it? Look on VK Video, Yandex Video or Google, copy the link and paste it into the queue on the Player tab. A link the player can't take can be shown by screen sharing or opened in the shared browser.",
+    searchTabElsewhereWhy:
+      "These sites open on your device: VK Video searches only after you sign in, and search engines don't answer programs, so Katsodi doesn't search them itself.",
+    searchTabVk: "VK Video",
+    searchTabYandex: "Yandex Video",
+    searchTabWeb: "Google",
     browserHostAppOnly:
       "Only the Katsodi app for Windows can start the shared browser. You'll see it here when the host starts it, and you can control it if they allow you.",
     browserHostPhoneNote:
@@ -937,6 +953,9 @@ export const messages = {
       syncFollower: "Воспроизведение идёт синхронно с ведущим комнаты.",
       syncWaiting: "Ждём, когда ведущий запустит воспроизведение.",
       syncJoin: "Подключиться к просмотру",
+      playerVolume: "Громкость плеера",
+      playerMute: "Выключить звук",
+      playerUnmute: "Включить звук",
       nowPlaying: "Сейчас играет",
       syncBlocked:
         "Браузер не дал запустить воспроизведение автоматически. Нажми, чтобы присоединиться ко всем.",
@@ -1997,6 +2016,8 @@ export const messages = {
       stageGoBrowser: "К общему браузеру",
       stageFull: "На весь экран",
       stageExitFull: "Выйти из полноэкранного режима (Esc)",
+      stageHideBars: "Скрыть панели: только картинка",
+      stageShowBars: "Показать панели",
       browserHostOnly: "Общий браузер открывает хозяин комнаты на своём компьютере. Управлять им могут те, кому он даст доступ.",
       browserOpenButton: "Открыть общий браузер",
       browserUnavailable: "Для общего браузера нужен Microsoft Edge WebView2 (есть в Windows 10 и 11).",
@@ -3114,6 +3135,9 @@ export const messages = {
       syncFollower: "Playback follows the room's host.",
       syncWaiting: "Waiting for the host to start playback.",
       syncJoin: "Join playback",
+      playerVolume: "Player volume",
+      playerMute: "Mute",
+      playerUnmute: "Unmute",
       nowPlaying: "Now playing",
       syncBlocked:
         "Your browser blocked automatic playback. Tap to join everyone.",
@@ -4174,6 +4198,8 @@ export const messages = {
       stageGoBrowser: "Go to the shared browser",
       stageFull: "Full screen",
       stageExitFull: "Exit full screen (Esc)",
+      stageHideBars: "Hide the bars: picture only",
+      stageShowBars: "Show the bars",
       browserHostOnly: "A room host opens the shared browser on their computer. The people they give access can control it.",
       browserOpenButton: "Open the shared browser",
       browserUnavailable: "The shared browser needs Microsoft Edge WebView2 (included in Windows 10 and 11).",

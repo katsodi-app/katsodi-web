@@ -21,8 +21,21 @@ export const playbackSchema = z.object({
 });
 export type PlaybackState = z.infer<typeof playbackSchema>;
 
-/** Followers re-seek when they drift further than this from the host. */
-export const DRIFT_TOLERANCE = 1.5;
+/**
+ * The room's sync (the same rules in the desktop and Android apps): every
+ * device follows the shared timeline. Further than this from it, a seek
+ * (aimed ahead by the lead the last seek missed by while the player
+ * buffered); closer than this but over NUDGE_TOLERANCE, a speed of up to 10 %
+ * more or less until the gap closes, so nothing buffers.
+ */
+export const DRIFT_TOLERANCE = 0.75;
+export const NUDGE_TOLERANCE = 0.2;
+/** Back to normal speed within this. */
+export const SETTLED_TOLERANCE = 0.08;
+/** Seeks to rejoin the timeline at most this often. */
+export const FIX_GAP_MS = 2000;
+/** The longest lead a seek aims ahead by. */
+export const MAX_LEAD = 2;
 
 /**
  * Only providers with an official player API can be synchronized. YouTube is
@@ -109,4 +122,39 @@ export function expectedPosition(state: PlaybackState, elapsedMs: number) {
 /** True when a local player must seek to rejoin the shared timeline. */
 export function drifted(local: number, expected: number) {
   return Math.abs(local - expected) > DRIFT_TOLERANCE;
+}
+
+/**
+ * The speed that closes a small gap (drift > 0: behind the room), or
+ * `current` when it stays as it is. Rounded to hundredths.
+ */
+export function catchUpRate(drift: number, current: number) {
+  const gap = Math.abs(drift);
+  if (gap > DRIFT_TOLERANCE) return 1;
+  if (gap > NUDGE_TOLERANCE)
+    return (
+      Math.round((1 + Math.max(-0.1, Math.min(0.1, drift * 0.25))) * 100) / 100
+    );
+  return gap < SETTLED_TOLERANCE ? 1 : current;
+}
+
+/** The lead after a seek missed by `drift` (> 0: landed behind). */
+export function nextLead(lead: number, drift: number) {
+  if (Math.abs(drift) >= 3) return lead;
+  return Math.max(0, Math.min(MAX_LEAD, lead + drift * 0.8));
+}
+
+/**
+ * A seek the person made: the position jumped ahead of where time takes it,
+ * or went back. A stall (buffering) only falls behind and is not a seek, or
+ * one device that buffers would pull the whole room back.
+ */
+export function seekJump(
+  last: { position: number; at: number; playing: boolean },
+  position: number,
+  at: number,
+) {
+  const predicted =
+    last.position + (last.playing ? Math.max(0, at - last.at) / 1000 : 0);
+  return position > predicted + 2.5 || position < last.position - 1;
 }

@@ -29,6 +29,8 @@ export type PlayerAdapter = {
   playing(): boolean;
   duration?(): Promise<number>;
   volume?(value: number): void;
+  /** A catch-up speed for the room's sync (0.9..1.1), where the player has one. */
+  rate?(value: number): void;
   /** A live stream: no position to seek to; play and pause only. */
   live?(): boolean;
   destroy(): void;
@@ -77,6 +79,9 @@ async function youtube(frame: HTMLIFrameElement, emit: Emit) {
     getDuration(): number;
     setVolume(value: number): void;
     getPlayerState(): number;
+    getAvailablePlaybackRates?(): number[];
+    getPlaybackRate?(): number;
+    setPlaybackRate?(rate: number): void;
     destroy(): void;
   }>((resolve) => {
     const instance = new YT.Player(frame, {
@@ -106,6 +111,13 @@ async function youtube(frame: HTMLIFrameElement, emit: Emit) {
     duration: async () => player.getDuration() || 0,
     volume: (value: number) =>
       player.setVolume(Math.max(0, Math.min(100, value))),
+    // YouTube offers a fixed list of speeds: the closest one near normal, if any.
+    rate: (value: number) => {
+      const near = (player.getAvailablePlaybackRates?.() ?? [1])
+        .filter((x) => x >= 0.85 && x <= 1.15)
+        .reduce((best, x) => (Math.abs(x - value) < Math.abs(best - value) ? x : best), 1);
+      if (player.getPlaybackRate?.() !== near) player.setPlaybackRate?.(near);
+    },
     playing: () => state === YT_STATE.PLAYING,
     destroy: () => player.destroy(),
   } satisfies PlayerAdapter;
@@ -117,6 +129,8 @@ type VimeoPlayer = {
   pause(): Promise<void>;
   setCurrentTime(s: number): Promise<number>;
   getCurrentTime(): Promise<number>;
+  setPlaybackRate?(rate: number): Promise<number>;
+  setVolume?(volume: number): Promise<number>;
   on(event: string, handler: () => void): void;
   destroy(): Promise<void>;
 };
@@ -152,6 +166,8 @@ async function vimeo(frame: HTMLIFrameElement, emit: Emit) {
     },
     pause: () => void player.pause().catch(() => {}),
     seek: (s) => void player.setCurrentTime(s).catch(() => {}),
+    rate: (value) => void player.setPlaybackRate?.(value).catch(() => {}),
+    volume: (value) => void player.setVolume?.(value / 100).catch(() => {}),
     time: () => player.getCurrentTime().catch(() => 0),
     playing: () => playing,
     destroy: () => void player.destroy().catch(() => {}),
@@ -569,6 +585,9 @@ async function stream(
     playing: () => !paused,
     live: () => live,
     volume: (value) => send({ op: "volume", value }),
+    rate: (value) => {
+      if (!live) send({ op: "rate", value });
+    },
     destroy: () => {
       window.removeEventListener("message", listener);
       waiting.forEach((done) => done(false));

@@ -7,8 +7,11 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import {
+  catchUpRate,
   drifted,
   expectedPosition,
+  nextLead,
+  seekJump,
   syncableVideoId,
   syncSource,
   type PlaybackState,
@@ -37,10 +40,31 @@ describe("timeline math", () => {
     expect(expectedPosition(state("paused", 10), 2500)).toBe(10);
     expect(expectedPosition(state("playing", 10), -50)).toBe(10);
   });
-  it("tolerates small drift but not more than 1.5 seconds", () => {
-    expect(drifted(10, 11.4)).toBe(false);
-    expect(drifted(10, 11.6)).toBe(true);
-    expect(drifted(12, 10)).toBe(true);
+  it("seeks beyond 0.75 seconds of drift", () => {
+    expect(drifted(10, 10.7)).toBe(false);
+    expect(drifted(10, 10.8)).toBe(true);
+    expect(drifted(12, 11)).toBe(true);
+  });
+  it("closes a small gap with speed, not a seek", () => {
+    expect(catchUpRate(0.5, 1)).toBe(1.1); // behind: faster
+    expect(catchUpRate(-0.3, 1)).toBe(0.93); // ahead: slower
+    expect(catchUpRate(0.15, 1.1)).toBe(1.1); // still closing
+    expect(catchUpRate(0.05, 1.1)).toBe(1); // on time
+    expect(catchUpRate(2, 1.1)).toBe(1); // a seek instead
+  });
+  it("learns how far a seek lands behind", () => {
+    expect(nextLead(0, 0.5)).toBeCloseTo(0.4);
+    expect(nextLead(0.4, -0.2)).toBeCloseTo(0.24);
+    expect(nextLead(1.9, 1)).toBe(2);
+    expect(nextLead(0.3, -1)).toBe(0);
+    expect(nextLead(0.3, 10)).toBe(0.3); // not a seek that missed
+  });
+  it("tells a seek from a stall", () => {
+    const last = { position: 50, at: 0, playing: true };
+    expect(seekJump(last, 51, 1000)).toBe(false); // on time
+    expect(seekJump(last, 50.2, 3000)).toBe(false); // buffering: fell behind
+    expect(seekJump(last, 58, 1000)).toBe(true); // jumped ahead
+    expect(seekJump(last, 40, 1000)).toBe(true); // went back
   });
   it("reads YouTube video ids only from exact YouTube hosts", () => {
     expect(syncableVideoId(video)).toBe("M7lc1UVf-VE");

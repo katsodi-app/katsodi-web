@@ -165,6 +165,12 @@ export const streamPlayerScript = String.raw`(() => {
         if (isFinite(value)) video.volume = Math.max(0, Math.min(1, value / 100));
         break;
       }
+      // A catch-up speed for the room's sync.
+      case "rate": {
+        const value = Number(data.value);
+        if (!live && isFinite(value)) video.playbackRate = Math.max(0.85, Math.min(1.15, value));
+        break;
+      }
     }
   });
   send("page");
