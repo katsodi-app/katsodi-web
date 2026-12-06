@@ -4,9 +4,10 @@ import {
   type PlayerResolution,
 } from "../player";
 import { discoveryPlan, type DiscoveryPlan } from "../player-recipes";
-import { genericPlayer } from "./generic-player-resolver";
+import { scanSource } from "./media-scan";
 import { vkApiPlayer } from "./vk-video";
-import { vkVideoId } from "../providers";
+import { tiktokShortLink, vkVideoId } from "../providers";
+import { tiktokShortPlayer } from "./tiktok-link";
 const cache = new Map<string, { until: number; result: PlayerResolution }>();
 const pending = new Map<string, Promise<PlayerResolution>>();
 class SourceFailure extends Error {
@@ -125,9 +126,12 @@ export async function resolvePlayer(input: string): Promise<PlayerResolution> {
   if (direct.kind !== "discover") return direct;
   const plan = discoveryPlan(input);
   const vk = vkVideoId(new URL(input));
+  const tiktok = tiktokShortLink(new URL(input));
   const key = vk
       ? `vk-api:${vk}`
-      : plan
+      : tiktok
+        ? `tiktok:${input}`
+        : plan
         ? `${plan.adapter}:${plan.page}`
         : `generic-v1:${input}`,
     cached = cache.get(key);
@@ -138,9 +142,11 @@ export async function resolvePlayer(input: string): Promise<PlayerResolution> {
     return { kind: "external", reason: "unavailable", sync: false };
   const lookup = vk
     ? vkApiPlayer(input)
-    : plan
+    : tiktok
+      ? tiktokShortPlayer(input)
+      : plan
       ? discover(plan)
-      : genericPlayer(input);
+      : scanSource(input).then((found) => found.resolution);
   pending.set(key, lookup);
   try {
     const result = await lookup;

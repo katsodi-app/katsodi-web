@@ -28,8 +28,11 @@ const outputSelectable = () =>
 export function VoiceLounge({
   roomId,
   profiles,
+  compact = false,
 }: {
   roomId: string;
+  /** The room's chat column: one strip (people, state, controls), as in the apps. */
+  compact?: boolean;
   profiles: {
     id: string;
     display_name: string;
@@ -364,46 +367,25 @@ export function VoiceLounge({
       }));
   return (
     <section
-      className={`voice-lounge ${connected ? "is-connected" : ""}`}
+      className={`voice-lounge ${compact ? "voice-strip" : ""} ${connected ? "is-connected" : ""}`}
       aria-label={v.title}
     >
-      <header className="voice-header">
-        <div>
-          <span className="voice-symbol">
-            <Headphones size={19} />
+      {compact && (
+        <div className="voice-strip-head">
+          <span className="voice-strip-symbol" aria-hidden="true">
+            <Headphones size={16} />
           </span>
-          <div>
-            <span className="eyebrow">KATSODI LOUNGE</span>
-            <h2>{v.title}</h2>
-          </div>
-        </div>
-        <span className={`voice-state ${connected ? "on" : ""}`} role="status">
-          <span />
-          {checking
-            ? v.checking
-            : reconnecting
-              ? v.reconnecting
-              : connected
-                ? v.connected
-                : ready
-                  ? v.ready
-                  : v.offline}
-        </span>
-      </header>
-      <div className="voice-stage">
-        <div className="voice-orbit" aria-hidden="true" />
-        <p className="voice-stage-caption">
-          {connected ? `${v.inCall} · ${people.length}` : v.gather}
-        </p>
-        <div className="voice-people">
-          {shown.length ? (
-            shown.map((person) => (
-              <div
-                className={`voice-person ${person.speaking ? "is-speaking" : ""} ${connected && person.muted ? "is-muted" : ""}`}
-                key={person.id}
-                style={{ "--author": authorColor(person.id) } as CSSProperties}
-              >
-                <span className="voice-avatar">
+          <span className="voice-strip-people">
+            {connected && people.length > 0 ? (
+              people.slice(0, 4).map((person) => (
+                <span
+                  key={person.id}
+                  className={`voice-strip-avatar ${person.speaking ? "is-speaking" : ""}`}
+                  title={person.name}
+                  style={
+                    { "--author": authorColor(person.id) } as CSSProperties
+                  }
+                >
                   <UserAvatar
                     userId={person.id}
                     name={person.name}
@@ -414,39 +396,122 @@ export function VoiceLounge({
                       profiles.find((p) => p.id === person.id)?.media_updated_at
                     }
                   />
-                  {connected && (
-                    <i>
-                      {person.muted ? (
-                        <MicOff size={12} />
-                      ) : (
-                        <AudioLines size={12} />
-                      )}
-                    </i>
-                  )}
                 </span>
-                <strong>{person.name}</strong>
-                <small>
-                  {connected
-                    ? person.speaking
-                      ? v.speaking
-                      : person.muted
-                        ? v.muted
-                        : v.listening
-                    : v.roomMember}
-                </small>
-              </div>
-            ))
-          ) : (
-            <div className="voice-empty">
-              <Radio size={32} />
-              <p>{v.gather}</p>
-            </div>
-          )}
+              ))
+            ) : (
+              <strong>{v.title}</strong>
+            )}
+            {connected && people.length > 4 && (
+              <small>+{people.length - 4}</small>
+            )}
+          </span>
+          <span
+            className={`voice-state ${connected ? "on" : ""}`}
+            role="status"
+          >
+            <span />
+            {checking
+              ? v.checking
+              : reconnecting
+                ? v.reconnecting
+                : connected
+                  ? `${v.connected} · ${people.length}`
+                  : ready
+                    ? v.ready
+                    : v.offline}
+          </span>
         </div>
-        <p className="voice-hint">
-          {connected ? v.listenFirst : ready ? v.invite : v.setup}
-        </p>
-      </div>
+      )}
+      {!compact && (
+        <header className="voice-header">
+          <div>
+            <span className="voice-symbol">
+              <Headphones size={19} />
+            </span>
+            <div>
+              <span className="eyebrow">KATSODI LOUNGE</span>
+              <h2>{v.title}</h2>
+            </div>
+          </div>
+          <span
+            className={`voice-state ${connected ? "on" : ""}`}
+            role="status"
+          >
+            <span />
+            {checking
+              ? v.checking
+              : reconnecting
+                ? v.reconnecting
+                : connected
+                  ? v.connected
+                  : ready
+                    ? v.ready
+                    : v.offline}
+          </span>
+        </header>
+      )}
+      {!compact && (
+        <div className="voice-stage">
+          <div className="voice-orbit" aria-hidden="true" />
+          <p className="voice-stage-caption">
+            {connected ? `${v.inCall} · ${people.length}` : v.gather}
+          </p>
+          <div className="voice-people">
+            {shown.length ? (
+              shown.map((person) => (
+                <div
+                  className={`voice-person ${person.speaking ? "is-speaking" : ""} ${connected && person.muted ? "is-muted" : ""}`}
+                  key={person.id}
+                  style={
+                    { "--author": authorColor(person.id) } as CSSProperties
+                  }
+                >
+                  <span className="voice-avatar">
+                    <UserAvatar
+                      userId={person.id}
+                      name={person.name}
+                      available={
+                        !!profiles.find((p) => p.id === person.id)?.avatar_path
+                      }
+                      version={
+                        profiles.find((p) => p.id === person.id)
+                          ?.media_updated_at
+                      }
+                    />
+                    {connected && (
+                      <i>
+                        {person.muted ? (
+                          <MicOff size={12} />
+                        ) : (
+                          <AudioLines size={12} />
+                        )}
+                      </i>
+                    )}
+                  </span>
+                  <strong>{person.name}</strong>
+                  <small>
+                    {connected
+                      ? person.speaking
+                        ? v.speaking
+                        : person.muted
+                          ? v.muted
+                          : v.listening
+                      : v.roomMember}
+                  </small>
+                </div>
+              ))
+            ) : (
+              <div className="voice-empty">
+                <Radio size={32} />
+                <p>{v.gather}</p>
+              </div>
+            )}
+          </div>
+          <p className="voice-hint">
+            {connected ? v.listenFirst : ready ? v.invite : v.setup}
+          </p>
+        </div>
+      )}
       {error && (
         <p className="voice-error" role="alert">
           {v[error as keyof typeof v] || v.network}
@@ -613,13 +678,15 @@ export function VoiceLounge({
       {!connected && !joining && (
         <MicrophoneCheck device={device} onDevice={setDevice} />
       )}
-      <footer className="voice-footer">
-        <span>
-          <MicOff size={12} />
-          {v.optIn}
-        </span>
-        <span>{v.noRecording}</span>
-      </footer>
+      {!compact && (
+        <footer className="voice-footer">
+          <span>
+            <MicOff size={12} />
+            {v.optIn}
+          </span>
+          <span>{v.noRecording}</span>
+        </footer>
+      )}
       <div ref={audio} className="voice-audio" />
     </section>
   );

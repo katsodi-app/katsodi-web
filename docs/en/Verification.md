@@ -2,6 +2,62 @@
 
 > English · [[docs/Verification|Russian original]]
 
+## Unified room (website, Windows, Android), 2026-12-06
+
+Scope: [[docs/en/Features/Unified Room]].
+
+- npm run lint, npm run typecheck, npm run docs:check, NEXT_DIST_DIR=.next-audit npm run build — passed; next-env.d.ts/tsconfig.json side effects reverted.
+- npm run unit: **571/571**, 89 files.
+- npm run e2e (desktop and mobile): 419 passed, 10 failed while the installer built in parallel; after fixes (sticker picker no longer clipped, previewMedia stub in brand-states, group role on message actions, "· You" on the name line, one-row voice strip, Browser tab gives the space to the active card) all 10 passed on rerun, mobile WCAG 3 of 3.
+- Windows: native:build and tst_core 35/35; capture-mode room shots (chat with avatars and quotes, people with the bot switch, Browser and Search tabs). Installer Katsodi-Setup-0.1.0.exe built from windows-release.
+- Android: :app:testDebugUnitTest passed; emulator (debug, local API): Player, Services, Screen sharing, Shared browser (explanation and "Open on each device"), Search, queue, chat with avatars, people button and sheet with roles and "Hide bot messages". Fixed on the way: the people button sat on the screen edge.
+- Not checked: replies with migration 20261205003000 applied (apply it in Supabase), shared-browser fps on a quiet machine, a call with real participants.
+
+## The apps' player page keeps its own policy, 2026-12-05
+
+Scope: [[docs/en/Features/Native Desktop Client]], Native Android Client.
+
+- Before: on the website `/api/native/v1/player` was served with the site's CSP (the site-wide block in `next.config.ts` replaced the route's headers); in Microsoft Edge a Spotify track failed with "sdk" — the embed-cdn.spotifycdn.com script was refused.
+- The site-wide block is now `/:path((?!api/native/v1/player$).*)`. curl on a separate dev server: `/`, `/home`, `/api/native/v1/rooms`, `/api/native/v1/players`, `/api/native/v1/player/extra` keep the site headers; `/api/native/v1/player` (also with a query) gets its own nonce, `default-src 'none'`, DENY, HSTS and Permissions-Policy; `/embed/stream` keeps its own policy. The `/api/native/v1/player/` → no-slash redirect had none of these headers before either.
+- Microsoft Edge (the WebView2 engine), the page under its own policy, four runs: YouTube, Vimeo, SoundCloud, a Spotify track, a YouTube playlist, a Spotify album, a found player (Wikimedia Commons) and an HLS stream all reached "ready" with no CSP violations; the Spotify track now plays. The only message is an `unload` warning from SoundCloud's own frame. YouTube or Vimeo sometimes had not started within 3 s — start timing, not the policy.
+- Unit: tests/unit/native-player-page.test.ts checks the route's headers and that no next.config rule with a CSP matches this path (Next's path-to-regexp). The apps were not run by hand.
+
+## HLS streams on the website (hls.js), 2026-12-05
+
+Scope: [[docs/en/Features/Media Scan]], [[docs/en/Features/Media Link Check]].
+
+- Dependency hls.js 1.7.4 (Apache-2.0) added with pnpm with the user's approval; the website serves its light build from its own origin with a licence banner.
+- npm run lint, npm run typecheck, npm run docs:check, NEXT_DIST_DIR=.next-audit npm run build passed (hls.light.min.js and package.json are in the route's trace); build side effects in next-env.d.ts/tsconfig.json were reverted.
+- npm run unit: **551/551**, 88 files (new tests/unit/stream-player.test.ts: page without inline scripts, header policy and order, licence banner, stream resolutions, syncSource).
+- npm run e2e -- tests/e2e/chat-design.spec.ts -g "members queue links": **2/2**.
+- native:export, native:build, native:test: core passed; Android :app:testDebugUnitTest passed (the first run hit a file lock from a parallel Gradle build; the rerun passed).
+- A separate dev server (port 3200, .next-audit-stream): headers of `/`, `/embed/stream`, `/embed/stream/player.js`, `/embed/stream/hls.js` checked with curl — the site keeps its connect-src, the stream page has its own policy, SAMEORIGIN and no-referrer.
+- Microsoft Edge and Google Chrome (Playwright, the site's /cookies page, an iframe with `sandbox="allow-scripts"`): mux.dev's clear HLS — ready, play, seek to 120 s, pause, 635 s (in Chrome hls.js itself plays); AES-128 (oceans_aes) — "protected" at the key request; an http link — "invalid"; the frame's origin is `null`, `document.cookie` throws SecurityError; no console errors. Screenshot: .local/stream-page-chrome.png. The app's browser pane blocks iframes itself (ERR_BLOCKED_BY_CLIENT), so the visual check was done in Chrome.
+- A website room with real accounts and the shared timeline between two members were not checked; Safari (native HLS) and Firefox were not run.
+
+## Found players and HLS streams in the apps, 2026-12-05
+
+Scope: [[docs/en/Features/Media Scan]], [[docs/en/Features/Media Link Check]], [[docs/en/Features/Generic Player Discovery]].
+
+- npm run lint, npm run typecheck, npm run docs:check, NEXT_DIST_DIR=.next-audit npm run build passed; build side effects in next-env.d.ts/tsconfig.json were reverted (the other session's livecheck lines kept).
+- npm run unit: **546/546**, 87 files (playableStream, the player page's page/stream kinds and CSP, stream/DASH/live statuses).
+- npm run e2e -- tests/e2e/chat-design.spec.ts -g "members queue links": **2/2**.
+- npm run native:export, native:build, native:test: core passed (syncSource → stream, allowedEmbed for found players and OK.ru, allowedStream, linkCheckFrom for stream). The OK.ru pattern was fixed on the way (`d{3,20}` → `\d{3,20}`).
+- Android :app:testDebugUnitTest: all passed (Embeds.found/stream/plan, Text.syncSource, LinkCheck; BundledDataTest no longer takes the server's limitation codes for string keys).
+- The real player page from the dev server in Microsoft Edge (the WebView2 engine), no user gesture: `stream` with mux.dev's clear test HLS — ready, play, seek to 60 s, pause, 635 s long; `.mpd` — "unsupported"; `page` with a Wikimedia Commons embed — sandboxed iframe, ready, no console errors.
+- The apps were not run by hand; Android WebView was not checked on a device.
+
+## Media scan, 2026-12-04
+
+Scope: [[docs/en/Features/Media Scan]], [[docs/en/Features/Media Link Check]].
+
+- npm run lint, npm run typecheck, NEXT_DIST_DIR=.next-audit npm run build (the other session's dev server kept .next) passed; build side effects in next-env.d.ts/tsconfig.json were reverted.
+- npm run unit: **545/545**, 87 files (new: tests/unit/media-scan.test.ts, 21 cases; media-support.test.ts extended). Under parallel native builds two platform tests timed out once and passed on rerun.
+- npm run e2e -- tests/e2e/chat-design.spec.ts -g "members queue links": **2/2** desktop/mobile, including the protected-stream preview; .local/room-queue-scan-desktop.png reviewed.
+- npm run native:build && npm run native:test: core passed (linkCheckReadsTheSharedRegistry with scans). Android :app:testDebugUnitTest --tests LinkCheckTest: passed. The apps were not run by hand.
+- npm run docs:check passed.
+- Live run of the real resolveMedia/scanSource (no browser) over 36 public links: player pages (hls.js, dash.js, Video.js, Plyr, Able Player, Shaka via meta refresh, Brightcove player, Wikipedia, Wikimedia Commons official embed, TED and Framatube embeds) → ready; Bitmovin and CodePen → bot challenge (not bypassed); W3Schools → framing forbidden; Akamai live and Sintel HLS → 403; NASA SVS and archive.org → unreachable; MDN and IANA → no player; Unified, Envivio, Shaka live, mux.dev, Apple bipbop, angel-one → streams with live/VOD, qualities and resolution; bbbAES → SAMPLE-AES, angel-one-widevine → DRM (cenc, widevine); video-dev.github.io copies → 404; Dolby http:// → invalid.
+
 ## Local microphone test, 2026-11-03
 
 Scope: [[docs/en/Features/Microphone Check]]. LiveKit, Supabase and cloud settings were unchanged.

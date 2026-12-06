@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
+import config from "../../next.config";
 import { GET } from "../../src/app/api/native/v1/player/route";
 
 describe("native provider-only player page", () => {
@@ -10,11 +12,17 @@ describe("native provider-only player page", () => {
     expect(nonce).toBeTruthy();
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    expect(response.headers.get("permissions-policy")).toBe("camera=(), microphone=(), geolocation=()");
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain(
-      "frame-src https://www.youtube.com https://player.vimeo.com https://w.soundcloud.com https://open.spotify.com",
-    );
+    // The page holds no Katsodi data, so any https player may be framed
+    // (the apps decide what they load); plain http never.
+    expect(csp).toContain("frame-src https:;");
+    expect(csp).toContain("media-src https:");
+    expect(csp).not.toMatch(/frame-src[^;]*http:/);
     expect(csp).not.toContain("unsafe-inline");
     // Every script and style tag carries this response's nonce.
     const tags = html.match(/<(script|style)\b[^>]*>/g) ?? [];
@@ -25,6 +33,26 @@ describe("native provider-only player page", () => {
     expect(again).not.toBe(csp);
   });
 
+  it("keeps its own headers: the site-wide block skips exactly this path", async () => {
+    // A header set in next.config.ts replaces the route's, so this page's
+    // nonce policy only reaches the apps if the site-wide rule skips it.
+    const rules = await config.headers!();
+    const site = rules.find((rule) =>
+      rule.headers.some((h) => h.key === "Content-Security-Policy" && h.value.includes("default-src 'self'")),
+    )!;
+    const matches = (path: string) => pathToRegexp(site.source, [], {}).test(path);
+    expect(matches("/api/native/v1/player")).toBe(false);
+    for (const path of ["/", "/home", "/api/native/v1/players", "/api/native/v1/player/x", "/api/native/v1/rooms", "/embed/stream"])
+      expect(matches(path), path).toBe(true);
+    for (const rule of rules)
+      if (rule !== site)
+        expect(
+          pathToRegexp(rule.source, [], {}).test("/api/native/v1/player") &&
+            rule.headers.some((h) => h.key === "Content-Security-Policy"),
+          rule.source,
+        ).toBe(false);
+  });
+
   it("ships a script that parses, so every provider can load", async () => {
     // A broken script leaves window.katsodi undefined: nothing ever plays.
     const html = await (await GET()).text();
@@ -32,6 +60,10 @@ describe("native provider-only player page", () => {
     expect(script.length).toBeGreaterThan(1000);
     expect(() => new Function(script)).not.toThrow();
     expect(script).toContain("spotify");
+    for (const kind of ["page", "stream"]) expect(script).toMatch(new RegExp(`\\b${kind}\\b`));
+    // Found pages are sandboxed and cannot navigate the player page.
+    expect(script).not.toContain("allow-top-navigation");
+    expect(script).toContain("application/vnd.apple.mpegurl");
   });
 
   it("contains no Katsodi navigation, account or data access", async () => {

@@ -58,6 +58,16 @@ const providers: OembedProvider[] = [
     endpoint: "https://rutube.ru/api/oembed/",
     players: ["rutube.ru"],
   },
+  {
+    // Video page links only (www.tiktok.com/@user/video/<id>); checked live
+    // 2026-12-05: it returns TikTok's player/v1 iframe. Short links
+    // (vm./vt.tiktok.com) are read through their redirect first
+    // (tiktok-link.ts); TikTok's oEmbed refuses them.
+    name: "TikTok",
+    hosts: ["www.tiktok.com", "tiktok.com", "m.tiktok.com"],
+    endpoint: "https://www.tiktok.com/oembed",
+    players: ["www.tiktok.com"],
+  },
 ];
 
 /** The provider and its oEmbed request URL for a page, or null. */

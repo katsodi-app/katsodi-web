@@ -3,7 +3,7 @@ title: "Content Providers"
 type: feature
 status: implemented-adapters
 created: 2026-11-01
-updated: 2026-11-02
+updated: 2026-12-05
 tags: [katsodi/feature]
 ---
 # Content Providers
@@ -44,3 +44,7 @@ LocalStorage не защищает данные от пользователя т
 - [[docs/Home]]
 - [[docs/Architecture]]
 - [[docs/Roadmap]]
+
+## TikTok (2026-12-05)
+
+TikTok встраивается официальным плеером `https://www.tiktok.com/player/v1/{id}` ([документация](https://developers.tiktok.com/doc/embed-player)) и держит общий таймлайн на сайте, в приложении для компьютера и на Android. Распознаются точные хосты `tiktok.com`, `www.`, `m.`, `vm.` и `vt.tiktok.com`; ссылки `/@user/video/{id}`, `/embed/v2/{id}`, `/embed/{id}`, `/player/v1/{id}` и `m.tiktok.com/v/{id}.html` дают плеер сразу (`tiktokEmbed` в `src/lib/providers.ts`). Короткая ссылка (`vm.`/`vt.tiktok.com/<код>`) — статус `lookup`: сервер читает только её редирект без cookies, не дальше трёх шагов и только по хостам TikTok, и не загружает страницу видео (`src/lib/server/tiktok-link.ts`, кеш 10 минут). Профили, звуки и теги — `unsupported`. Детали «Сейчас играет» — официальный oEmbed TikTok (`oembed-providers.ts`), который принимает только ссылку на страницу видео. 2026-12-05 он не отдавал названия и обложки, поэтому строка «Сейчас играет» для TikTok может не появиться. Поиска видео TikTok нет: у TikTok нет открытого API поиска. Логотип — монохромный знак TikTok из Simple Icons 16.38.0 (как остальные знаки). Подробности плеера — [[docs/Features/Room Player]].

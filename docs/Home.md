@@ -21,6 +21,7 @@
 - [[docs/Verification]]
 
 ## Функции
+- [[docs/Features/Unified Room]] — одна комната на сайте, в Windows и Android: вкладки, поиск, ответы, люди и голос.
 - [[docs/Features/Room Studio]] — настраиваемые панели, разворачивание демо с чатом и инструменты у противоположного края.
 - [[docs/Features/Platform UX]]
 - [[docs/Features/Music Player]]
@@ -31,6 +32,8 @@
 - [[docs/Features/Room Player]]
 - [[docs/Features/Shared Playback]]
 - [[docs/Features/Room Queue]]
+- [[docs/Features/Media Link Check]]
+- [[docs/Features/Media Scan]]
 - [[docs/Features/Shared Browser]]
 - [[docs/Features/Room Website]]
 - [[docs/Features/Link Demo]]

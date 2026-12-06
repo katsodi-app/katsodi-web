@@ -134,8 +134,9 @@ export const cookies: LegalDoc = {
         <>
           <p>
             Rooms, fandom and music pages can show players and websites from
-            other services: YouTube, VK Video, Rutube, Twitch, SoundCloud,
-            Vimeo, Dailymotion, Spotify and any website a room owner shares.
+            other services: YouTube, VK Video, Rutube, Twitch, TikTok,
+            SoundCloud, Vimeo, Dailymotion, Spotify and any website a room
+            owner shares.
             When they load, those services receive your IP address and may set
             their own cookies or similar identifiers, for example to remember
             your sign-in with them, measure playback or show ads. Their policies

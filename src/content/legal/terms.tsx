@@ -204,7 +204,7 @@ export const terms: LegalDoc = {
           <p>
             Katsodi offers external players and live screen sharing, rather than
             a downloadable film or music library. Players for YouTube, VK Video,
-            Rutube, Twitch, SoundCloud, Vimeo, Dailymotion, Spotify and other
+            Rutube, Twitch, TikTok, SoundCloud, Vimeo, Dailymotion, Spotify and other
             services are loaded from those services, and links on fandom and
             music pages lead to them. Their own terms, privacy policies,
             regional availability, subscriptions and age limits apply. Some

@@ -56,6 +56,9 @@ import { RoomQueue } from "./room-queue";
 import { SharedBrowser } from "./shared-browser";
 import { RoomWebsite } from "./room-website";
 import { DemoStage } from "./demo-stage";
+import { RoomSearch } from "./room-search";
+import { RoomServices } from "./room-services";
+import { KIcon, type IconName } from "./icons/k-icon";
 import { isStickerId } from "@/lib/chat-media";
 import * as Tabs from "@radix-ui/react-tabs";
 import { mergeRoomSnapshot, nearBottom } from "@/lib/room-sync";
@@ -64,8 +67,17 @@ import { pingRoomPresence } from "@/lib/server/progression-actions";
 import { PageIntro, StatePanel } from "./page-design";
 import { authorColor } from "@/lib/annotations";
 import { localBotName } from "@/lib/bot-names";
-import { mergeTaste, recommendRooms, type Recommendation } from "@/lib/recommend";
-import { parseTaste, tasteCookie, tasteSignals, recordVisit } from "@/lib/taste";
+import {
+  mergeTaste,
+  recommendRooms,
+  type Recommendation,
+} from "@/lib/recommend";
+import {
+  parseTaste,
+  tasteCookie,
+  tasteSignals,
+  recordVisit,
+} from "@/lib/taste";
 import { useConsent } from "@/lib/consent";
 import type { RecommendationInputs } from "@/lib/server/recommendations";
 import type { CSSProperties } from "react";
@@ -74,19 +86,22 @@ import {
   MessageCircle,
   Users,
   ArrowLeft,
-  Headphones,
   ListMusic,
   Film,
-  Globe,
-  PanelTop,
   MonitorPlay,
 } from "lucide-react";
+
+/** The room's main tabs, in the apps' order. */
+type StageMode = "player" | "services" | "demo" | "browser" | "search";
+const HIDE_BOTS_KEY = "katsodi.room.hideBots";
 
 /** The browser's katsodi_taste cookie, or null. */
 function tasteFromCookie() {
   const prefix = `${tasteCookie}=`;
   const found = document.cookie.split("; ").find((c) => c.startsWith(prefix));
-  return found ? parseTaste(decodeURIComponent(found.slice(prefix.length))) : null;
+  return found
+    ? parseTaste(decodeURIComponent(found.slice(prefix.length)))
+    : null;
 }
 
 /** A reason key with its values, said in the reader's language. */
@@ -132,7 +147,8 @@ function ForYou({
       personal ? tasteSignals(tasteFromCookie()) : null,
     );
     // Fandoms followed on this device count like followed ones on the account.
-    for (const id of followed) if (!taste.followed.includes(id)) taste.followed.push(id);
+    for (const id of followed)
+      if (!taste.followed.includes(id)) taste.followed.push(id);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Ranked once the browser's language and cookie are known.
     setPicked(
       recommendRooms(rooms, {
@@ -659,12 +675,28 @@ export function SharedRoom({
   const [receivedAt, setReceivedAt] = useState(() => performance.now());
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const [tab, setTab] = useState<"chat" | "people" | "voice" | "queue">("chat");
-  const [stageChoice, setStageChoice] = useState<
-    "auto" | "player" | "site" | "demo" | "browser"
-  >("auto");
-  // A website that refused embedding, handed to the shared browser's form.
+  const [tab, setTab] = useState<"chat" | "people">("chat");
+  const [stageChoice, setStageChoice] = useState<"auto" | StageMode>("auto");
+  // A link the player could not show, handed to the Browser or Screen tab.
   const [browserPrefill, setBrowserPrefill] = useState("");
+  const [demoPrefill, setDemoPrefill] = useState("");
+  // The message a reply answers, and the one whose text was just copied.
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [copied, setCopied] = useState("");
+  // "Hide bot messages": this device's own choice, kept between visits.
+  const [hideBots, setHideBots] = useState(false);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Stored on this device only; the server cannot know it.
+      setHideBots(localStorage.getItem(HIDE_BOTS_KEY) === "1");
+    } catch {}
+  }, []);
+  const changeHideBots = useCallback((hide: boolean) => {
+    setHideBots(hide);
+    try {
+      localStorage.setItem(HIDE_BOTS_KEY, hide ? "1" : "0");
+    } catch {}
+  }, []);
   // Stable, so panels can request a refresh from effects without loops.
   const refreshRoom = useCallback(() => setRefresh((value) => value + 1), []);
   // Presence heartbeat for XP: joined members of an open room, visible tab
@@ -719,7 +751,12 @@ export function SharedRoom({
       url: initial.room.url,
       format: initial.room.format,
     });
-  }, [initial.room.id, initial.room.fandom_id, initial.room.url, initial.room.format]);
+  }, [
+    initial.room.id,
+    initial.room.fandom_id,
+    initial.room.url,
+    initial.room.format,
+  ]);
   // Latest applied snapshot, read by the poller to build its `after` cursor.
   const current = useRef<RoomSnapshot | null>(initial);
   // Realtime signals trigger an immediate refresh; polling remains the
@@ -866,41 +903,97 @@ export function SharedRoom({
   );
   const nameOf = (id: string) => profilesById.get(id)?.display_name || n.member;
   const active = joined ? tab : "chat";
-  // Shared browser: shown when configured, for members of an open room.
-  // Until someone picks a side, the room follows the session automatically.
-  const browserAvailable =
-    room.format !== "music" &&
-    joined &&
-    !room.closed_at &&
-    snapshot.browser !== undefined;
-  // Room website: shown when its migration is applied, for members.
-  const siteAvailable =
-    room.format !== "music" &&
-    joined &&
-    !room.closed_at &&
-    snapshot.site !== undefined;
+  const open = joined && !room.closed_at;
+  const video = room.format !== "music";
+  // Shared browser: hosted only where it is configured (Hyperbeam); the tab
+  // itself is there for every open video room, with "Open on each device".
+  const browserAvailable = video && open && snapshot.browser !== undefined;
+  // Room website ("Open on each device"): when its migration is applied.
+  const siteAvailable = video && open && snapshot.site !== undefined;
   // Link demos: shown when LiveKit and the demo migration are available.
-  const demoAvailable =
-    joined && !room.closed_at && snapshot.demo !== undefined;
+  const demoAvailable = open && snapshot.demo !== undefined;
   const demoRunning = !!snapshot.demo && snapshot.demo.status !== "pending";
   const hostIds = members
     .filter((m) => m.role === "owner" || m.role === "moderator")
     .map((m) => m.user_id);
-  const modes = [
+  // One order on every device: Player, Services, Screen, Browser, Search.
+  const modes: StageMode[] = [
+    "player",
+    ...(video && open ? (["services"] as const) : []),
     ...(demoAvailable ? (["demo"] as const) : []),
-    "player" as const,
-    ...(siteAvailable ? (["site"] as const) : []),
-    ...(browserAvailable ? (["browser"] as const) : []),
+    ...(video && open ? (["browser"] as const) : []),
+    ...(video && open && snapshot.queue ? (["search"] as const) : []),
   ];
-  const auto = demoRunning
+  const auto: StageMode = demoRunning
     ? "demo"
-    : snapshot.browser
+    : snapshot.browser || (snapshot.site && !room.url)
       ? "browser"
-      : snapshot.site && !room.url
-        ? "site"
-        : "player";
+      : "player";
   const chosen = stageChoice === "auto" ? auto : stageChoice;
-  const stage = (modes as string[]).includes(chosen) ? chosen : "player";
+  const stage = modes.includes(chosen) ? chosen : "player";
+  const modeLabel: Record<StageMode, string> = {
+    player: n.stagePlayer,
+    services: t.native.stageServices,
+    demo: t.native.stageScreen,
+    browser: n.stageBrowser,
+    search: n.stageSearch,
+  };
+  const modeIcon: Record<StageMode, IconName> = {
+    player: video ? "video" : "music",
+    services: "library",
+    demo: "monitor",
+    browser: "globe",
+    search: "search",
+  };
+  const modeLive: Record<StageMode, boolean> = {
+    player: false,
+    services: false,
+    demo: demoRunning,
+    browser: !!snapshot.browser || !!snapshot.site,
+    search: false,
+  };
+  // A link the player cannot show goes to the tab that can, filled in.
+  const toScreen = demoAvailable
+    ? (url: string) => {
+        setDemoPrefill(url);
+        setStageChoice("demo");
+      }
+    : undefined;
+  const toBrowser =
+    video && open
+      ? (url: string) => {
+          setBrowserPrefill(url);
+          setStageChoice("browser");
+        }
+      : undefined;
+  const isBot = (id: string) => !!profilesById.get(id)?.is_bot;
+  const shownMessages = hideBots
+    ? messages.filter((message) => !isBot(message.sender_id))
+    : messages;
+  const messagesById = new Map(
+    messages.map((message) => [message.id, message]),
+  );
+  // Replies need migration 3000: rows then carry reply_to (null or an id).
+  const canReply =
+    !room.closed_at && messages.some((m) => m.reply_to !== undefined);
+  const shortText = (message: (typeof messages)[number]) =>
+    message.kind === "image"
+      ? n.chatPictureShort
+      : message.kind === "sticker"
+        ? n.chatStickerShort
+        : message.body.length > 90
+          ? `${message.body.slice(0, 90)}…`
+          : message.body;
+  const replying = replyTo ? messagesById.get(replyTo) : undefined;
+  const avatarOf = (id: string) => (
+    <UserAvatar
+      className="message-avatar"
+      userId={id}
+      name={nameOf(id)}
+      available={!!profilesById.get(id)?.avatar_path}
+      version={profilesById.get(id)?.media_updated_at}
+    />
+  );
   return (
     <RoomFullscreen>
       <div className="room-workspace">
@@ -969,7 +1062,7 @@ export function SharedRoom({
               <div
                 className="stage-switch"
                 role="group"
-                aria-label={n.stageSwitch}
+                aria-label={n.stageTabsLabel}
               >
                 {modes.map((mode) => (
                   <button
@@ -978,29 +1071,13 @@ export function SharedRoom({
                     aria-pressed={stage === mode}
                     onClick={() => setStageChoice(mode)}
                   >
-                    {mode === "player" ? (
-                      room.format === "music" ? (
-                        <Headphones size={15} />
-                      ) : (
-                        <Film size={15} />
-                      )
-                    ) : mode === "site" ? (
-                      <PanelTop size={15} />
-                    ) : mode === "demo" ? (
-                      <MonitorPlay size={15} />
-                    ) : (
-                      <Globe size={15} />
-                    )}
-                    {mode === "player"
-                      ? n.stagePlayer
-                      : mode === "site"
-                        ? n.stageSite
-                        : mode === "demo"
-                          ? n.stageDemo
-                          : n.stageBrowser}
-                    {((mode === "browser" && snapshot.browser) ||
-                      (mode === "site" && snapshot.site) ||
-                      (mode === "demo" && demoRunning)) && (
+                    <KIcon
+                      name={modeIcon[mode]}
+                      size={15}
+                      filled={stage === mode}
+                    />
+                    {modeLabel[mode]}
+                    {modeLive[mode] && (
                       <span className="stage-live" aria-hidden="true" />
                     )}
                   </button>
@@ -1028,7 +1105,21 @@ export function SharedRoom({
                       : undefined,
                 }}
               />
-              {joined && !room.closed_at && canSwitch && (
+              {open && snapshot.queue && (
+                <section className="room-player-queue" aria-label={n.tabQueue}>
+                  <RoomQueue
+                    roomId={room.id}
+                    queue={snapshot.queue}
+                    canHost={canHost}
+                    userId={userId}
+                    onChanged={refreshRoom}
+                    format={video ? "video" : "music"}
+                    onUseScreen={toScreen}
+                    onUseBrowser={toBrowser}
+                  />
+                </section>
+              )}
+              {open && canSwitch && (
                 <RoomSourceForm
                   id={room.id}
                   music={room.format === "music"}
@@ -1037,18 +1128,17 @@ export function SharedRoom({
                 />
               )}
             </div>
-            {siteAvailable && (
-              <div className="stage-pane" hidden={stage !== "site"}>
-                <RoomWebsite
+            {modes.includes("services") && (
+              <div className="stage-pane" hidden={stage !== "services"}>
+                <RoomServices
                   roomId={room.id}
-                  site={snapshot.site ?? null}
                   canHost={canHost}
-                  sharedBrowser={browserAvailable}
-                  onOpenInBrowser={(url) => {
-                    setBrowserPrefill(url);
-                    setStageChoice("browser");
+                  onDone={() => {
+                    refreshRoom();
+                    setStageChoice("player");
                   }}
-                  onChanged={refreshRoom}
+                  onUseScreen={toScreen}
+                  onUseBrowser={toBrowser}
                 />
               </div>
             )}
@@ -1063,17 +1153,62 @@ export function SharedRoom({
                   active={stage === "demo"}
                   nameOf={nameOf}
                   onChanged={refreshRoom}
+                  initialUrl={demoPrefill}
                 />
               </div>
             )}
-            {browserAvailable && (
-              <div className="stage-pane" hidden={stage !== "browser"}>
-                <SharedBrowser
+            {modes.includes("browser") && (
+              <div
+                className={`stage-pane stage-browser${snapshot.browser ? " has-browser" : ""}${snapshot.site ? " has-site" : ""}`}
+                hidden={stage !== "browser"}
+              >
+                {browserAvailable ? (
+                  <SharedBrowser
+                    roomId={room.id}
+                    browser={snapshot.browser ?? null}
+                    canHost={canHost}
+                    onChanged={refreshRoom}
+                    initialUrl={browserPrefill}
+                  />
+                ) : (
+                  <section className="browser-app-only">
+                    <header>
+                      <span>
+                        <KIcon name="globe" size={17} />
+                        {n.browserTitle}
+                      </span>
+                    </header>
+                    <div className="player-state" role="note">
+                      <KIcon name="monitor" size={38} />
+                      <h2>{n.browserTitle}</h2>
+                      <p>{n.browserHostAppOnly}</p>
+                      <p>{n.browserHostPhoneNote}</p>
+                    </div>
+                  </section>
+                )}
+                {siteAvailable && (
+                  <RoomWebsite
+                    roomId={room.id}
+                    site={snapshot.site ?? null}
+                    canHost={canHost}
+                    sharedBrowser={browserAvailable}
+                    initialUrl={browserPrefill}
+                    onOpenInBrowser={(url) => {
+                      setBrowserPrefill(url);
+                      setStageChoice("browser");
+                    }}
+                    onChanged={refreshRoom}
+                  />
+                )}
+              </div>
+            )}
+            {modes.includes("search") && (
+              <div className="stage-pane" hidden={stage !== "search"}>
+                <RoomSearch
                   roomId={room.id}
-                  browser={snapshot.browser ?? null}
-                  canHost={canHost}
-                  onChanged={refreshRoom}
-                  initialUrl={browserPrefill}
+                  queue={snapshot.queue}
+                  active={stage === "search"}
+                  onAdded={refreshRoom}
                 />
               </div>
             )}
@@ -1084,37 +1219,47 @@ export function SharedRoom({
             onValueChange={(value) => setTab(value as typeof tab)}
           >
             {joined && (
-              <Tabs.List className="room-tabs" aria-label={n.roomTabs}>
+              <Tabs.List
+                className="room-tabs room-tabs-pc"
+                aria-label={n.roomTabs}
+              >
                 <Tabs.Trigger value="chat">
-                  <MessageCircle size={16} />
+                  <KIcon name="chat" size={16} filled={active === "chat"} />
                   {t.chat}
                 </Tabs.Trigger>
-                <Tabs.Trigger value="people">
-                  <Users size={16} />
+                {/* The people button: who is here at a glance, as in the apps. */}
+                <Tabs.Trigger
+                  value="people"
+                  className="room-people-pill"
+                  title={n.membersOpen}
+                >
+                  <span className="room-people-faces" aria-hidden="true">
+                    {members.slice(0, 3).map((member) => (
+                      <UserAvatar
+                        key={member.user_id}
+                        userId={member.user_id}
+                        name={nameOf(member.user_id)}
+                        available={
+                          !!profilesById.get(member.user_id)?.avatar_path
+                        }
+                        version={
+                          profilesById.get(member.user_id)?.media_updated_at
+                        }
+                      />
+                    ))}
+                  </span>
                   {n.tabPeople}
                   <span className="room-tab-count">{members.length}</span>
                 </Tabs.Trigger>
-                {!room.closed_at && (
-                  <Tabs.Trigger value="voice">
-                    <Headphones size={16} />
-                    {n.tabVoice}
-                  </Tabs.Trigger>
-                )}
-                {snapshot.queue && !room.closed_at && (
-                  <Tabs.Trigger value="queue">
-                    <ListMusic size={16} />
-                    {n.tabQueue}
-                    {snapshot.queue.length > 0 && (
-                      <span className="room-tab-count">
-                        {snapshot.queue.length}
-                      </span>
-                    )}
-                  </Tabs.Trigger>
-                )}
               </Tabs.List>
             )}
-            {/* Panels stay mounted so switching tabs never drops a voice call
-              or loses a chat draft; inactive panels are only hidden. */}
+            {open && (
+              <div className="room-voice-strip">
+                <VoiceLounge roomId={room.id} profiles={profiles} compact />
+              </div>
+            )}
+            {/* Panels stay mounted so switching tabs never loses a chat
+              draft; inactive panels are only hidden. */}
             <Tabs.Content
               value="chat"
               forceMount
@@ -1147,6 +1292,19 @@ export function SharedRoom({
                 </div>
               ) : (
                 <>
+                  {hideBots && (
+                    <p className="chat-bots-hidden" role="status">
+                      <KIcon name="robot" size={14} />
+                      {n.membersBotsHidden}
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => changeHideBots(false)}
+                      >
+                        {n.membersShowBots}
+                      </button>
+                    </p>
+                  )}
                   <ol
                     className="chat-messages"
                     ref={chat}
@@ -1156,11 +1314,12 @@ export function SharedRoom({
                     aria-label={t.chat}
                     aria-live="polite"
                   >
-                    {messages.map((message, index) => {
-                      const previous = messages[index - 1];
+                    {shownMessages.map((message, index) => {
+                      const previous = shownMessages[index - 1];
                       // Consecutive messages from one person within 5 minutes
                       // read as one block: name and avatar only on the first.
                       const continued =
+                        !message.reply_to &&
                         previous?.sender_id === message.sender_id &&
                         Date.parse(message.created_at) -
                           Date.parse(previous.created_at) <
@@ -1168,6 +1327,9 @@ export function SharedRoom({
                       const role = members.find(
                         (m) => m.user_id === message.sender_id,
                       )?.role;
+                      const quoted = message.reply_to
+                        ? messagesById.get(message.reply_to)
+                        : undefined;
                       return (
                         <li
                           key={message.id}
@@ -1184,23 +1346,15 @@ export function SharedRoom({
                             } as CSSProperties
                           }
                         >
-                          <UserAvatar
-                            className="message-avatar"
-                            userId={message.sender_id}
-                            name={nameOf(message.sender_id)}
-                            available={
-                              !!profilesById.get(message.sender_id)?.avatar_path
-                            }
-                            version={
-                              profilesById.get(message.sender_id)
-                                ?.media_updated_at
-                            }
-                          />
+                          {avatarOf(message.sender_id)}
                           <div className="message-content">
                             <div className="message-meta">
                               <strong>{nameOf(message.sender_id)}</strong>
-                              {profilesById.get(message.sender_id)?.is_bot && (
-                                <span className="message-role role-bot" title={n.botMark}>
+                              {isBot(message.sender_id) && (
+                                <span
+                                  className="message-role role-bot"
+                                  title={n.botMark}
+                                >
                                   🤖 {n.botMark}
                                 </span>
                               )}
@@ -1220,6 +1374,30 @@ export function SharedRoom({
                                 UTC
                               </time>
                             </div>
+                            {message.reply_to && (
+                              <p
+                                className="message-quote"
+                                style={
+                                  quoted
+                                    ? ({
+                                        "--author": authorColor(
+                                          quoted.sender_id,
+                                        ),
+                                      } as CSSProperties)
+                                    : undefined
+                                }
+                              >
+                                <KIcon name="reply" size={12} />
+                                {quoted ? (
+                                  <>
+                                    <strong>{nameOf(quoted.sender_id)}</strong>
+                                    <span>{shortText(quoted)}</span>
+                                  </>
+                                ) : (
+                                  <span>{n.chatReplyGone}</span>
+                                )}
+                              </p>
+                            )}
                             {message.kind === "sticker" &&
                             isStickerId(message.sticker_id) ? (
                               <ChatSticker
@@ -1230,17 +1408,72 @@ export function SharedRoom({
                               <ChatImage id={message.id} />
                             ) : (
                               <p className="message-bubble">
-                                <SpoilerText text={message.body} label={n.spoilerShow} />
+                                <SpoilerText
+                                  text={message.body}
+                                  label={n.spoilerShow}
+                                />
                               </p>
                             )}
-                            {(message.sender_id === userId || canHost) && (
-                              <DeleteMessage id={message.id} />
-                            )}
+                            <div
+                              className="message-actions"
+                              role="group"
+                              aria-label={n.chatActions}
+                            >
+                              {canReply && (
+                                <button
+                                  type="button"
+                                  className="text-link"
+                                  aria-label={n.chatReply}
+                                  title={n.chatReply}
+                                  onClick={() => setReplyTo(message.id)}
+                                >
+                                  <KIcon name="reply" size={13} />
+                                </button>
+                              )}
+                              {message.kind === "text" && (
+                                <button
+                                  type="button"
+                                  className="text-link"
+                                  aria-label={
+                                    copied === message.id
+                                      ? n.chatCopied
+                                      : n.chatCopy
+                                  }
+                                  title={
+                                    copied === message.id
+                                      ? n.chatCopied
+                                      : n.chatCopy
+                                  }
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      ?.writeText(message.body)
+                                      .then(() => {
+                                        setCopied(message.id);
+                                        window.setTimeout(
+                                          () => setCopied(""),
+                                          1500,
+                                        );
+                                      })
+                                      .catch(() => {});
+                                  }}
+                                >
+                                  <KIcon
+                                    name={
+                                      copied === message.id ? "check" : "copy"
+                                    }
+                                    size={13}
+                                  />
+                                </button>
+                              )}
+                              {(message.sender_id === userId || canHost) && (
+                                <DeleteMessage id={message.id} />
+                              )}
+                            </div>
                           </div>
                         </li>
                       );
                     })}
-                    {!messages.length && (
+                    {!shownMessages.length && (
                       <li className="chat-empty">
                         <MessageCircle size={32} strokeWidth={1.3} />
                         <strong>{n.emptyChat}</strong>
@@ -1260,6 +1493,16 @@ export function SharedRoom({
                       }}
                       mediaEnabled={!!snapshot.mediaEnabled}
                       onSent={() => setRefresh((value) => value + 1)}
+                      reply={
+                        replying
+                          ? {
+                              id: replying.id,
+                              name: nameOf(replying.sender_id),
+                              preview: shortText(replying),
+                            }
+                          : null
+                      }
+                      onCancelReply={() => setReplyTo(null)}
                     />
                   )}
                 </>
@@ -1275,6 +1518,18 @@ export function SharedRoom({
                 <h2 className="room-panel-title">
                   {n.members} · {members.length}
                 </h2>
+                <label className="members-hide-bots">
+                  <input
+                    type="checkbox"
+                    checked={hideBots}
+                    onChange={(event) => changeHideBots(event.target.checked)}
+                  />
+                  <KIcon name="robot" size={15} />
+                  <span>
+                    {n.membersHideBots}
+                    <small>{n.chatHideBotsHint}</small>
+                  </span>
+                </label>
                 <ul className="member-list">
                   {members.map((member) => (
                     <li className="member-row" key={member.user_id}>
@@ -1291,8 +1546,20 @@ export function SharedRoom({
                           }
                         />
                         <span className="member-details">
-                          <strong>{nameOf(member.user_id)}</strong>
-                          <small>{n[member.role]}</small>
+                          <strong>
+                            {nameOf(member.user_id)}
+                            {member.user_id === userId && (
+                              <small className="member-you">
+                                {" "}
+                                · {n.membersYou}
+                              </small>
+                            )}
+                          </strong>
+                          <small className={`member-role role-${member.role}`}>
+                            {isBot(member.user_id)
+                              ? `🤖 ${n.botMark}`
+                              : n[member.role]}
+                          </small>
                         </span>
                       </span>
                       <div className="member-actions">
@@ -1338,33 +1605,6 @@ export function SharedRoom({
                     </RoomAction>
                   </div>
                 )}
-              </Tabs.Content>
-            )}
-            {joined && !room.closed_at && (
-              <Tabs.Content
-                value="voice"
-                forceMount
-                hidden={active !== "voice"}
-                className="room-panel-voice"
-              >
-                <VoiceLounge roomId={room.id} profiles={profiles} />
-              </Tabs.Content>
-            )}
-            {joined && !room.closed_at && snapshot.queue && (
-              <Tabs.Content
-                value="queue"
-                forceMount
-                hidden={active !== "queue"}
-                className="room-panel-queue"
-              >
-                <RoomQueue
-                  roomId={room.id}
-                  queue={snapshot.queue}
-                  canHost={canHost}
-                  userId={userId}
-                  onChanged={refreshRoom}
-                  format={room.format === "music" ? "music" : "video"}
-                />
               </Tabs.Content>
             )}
           </Tabs.Root>
@@ -1445,7 +1685,13 @@ function Spoiler({ text, label }: { text: string; label: string }) {
   return shown ? (
     <span className="spoiler spoiler-shown">{text}</span>
   ) : (
-    <button type="button" className="spoiler" onClick={() => setShown(true)} aria-label={label} title={label}>
+    <button
+      type="button"
+      className="spoiler"
+      onClick={() => setShown(true)}
+      aria-label={label}
+      title={label}
+    >
       {label}
     </button>
   );

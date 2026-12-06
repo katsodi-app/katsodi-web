@@ -27,6 +27,7 @@ export function RoomWebsite({
   sharedBrowser,
   onOpenInBrowser,
   onChanged,
+  initialUrl = "",
 }: {
   roomId: string;
   site: RoomSite | null;
@@ -35,6 +36,8 @@ export function RoomWebsite({
   sharedBrowser: boolean;
   onOpenInBrowser: (url: string) => void;
   onChanged: () => void;
+  /** A link handed over from the Player tab, put into the host's field. */
+  initialUrl?: string;
 }) {
   const { t } = useWorkspace();
   const n = t.network;
@@ -75,11 +78,14 @@ export function RoomWebsite({
   }, [roomId, url]);
 
   return (
-    <section className="room-player room-website" aria-label={n.siteTitle}>
+    <section
+      className="room-player room-website"
+      aria-label={n.browserEachTitle}
+    >
       <header>
         <span>
           <Globe size={17} />
-          {n.siteTitle}
+          {n.browserEachTitle}
         </span>
         {url && (
           <span className="pill" title={url}>
@@ -90,8 +96,9 @@ export function RoomWebsite({
       {!url ? (
         <div className="player-state" role="status">
           <Globe size={38} />
-          <h2>{n.siteTitle}</h2>
-          <p>{canHost ? n.siteIntro : n.siteWaiting}</p>
+          <h2>{n.browserEachTitle}</h2>
+          <p>{n.browserEachHint}</p>
+          <p>{canHost ? n.siteIntro : n.browserEachHostOnly}</p>
         </div>
       ) : check.state === "allowed" ? (
         <ExternalMedia provider={hostLabel(check.src)}>
@@ -158,7 +165,7 @@ export function RoomWebsite({
           <label htmlFor="room-site-url">{n.siteUrl}</label>
           <div>
             <input
-              key={url}
+              key={url || initialUrl}
               id="room-site-url"
               name="url"
               type="text"
@@ -166,13 +173,13 @@ export function RoomWebsite({
               autoComplete="off"
               spellCheck={false}
               required
-              defaultValue={url}
+              defaultValue={url || initialUrl}
               maxLength={2048}
-              placeholder="https://…"
+              placeholder={n.browserEachPlaceholder}
               disabled={saving}
             />
             <button className="button button-primary" disabled={saving}>
-              {saving ? t.network.pending : n.siteOpen}
+              {saving ? t.network.pending : n.browserEachButton}
             </button>
           </div>
           <ActionStatus result={saved} />

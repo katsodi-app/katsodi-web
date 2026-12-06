@@ -1,7 +1,11 @@
 import {
   frameEmbed,
   inspectSource,
+  mediaFilePath,
   spotifyEmbed,
+  tiktokEmbed,
+  tiktokHosts,
+  tiktokShortLink,
   twitchEmbed,
   vkEmbed,
   vkHosts,
@@ -9,6 +13,7 @@ import {
   youtubeVideoId,
 } from "./providers";
 import { discoveryPlan, retiredParserSource } from "./player-recipes";
+import { manifestPath } from "./stream-manifest";
 export const playerReasons = [
   "unsupported",
   "blocked",
@@ -29,6 +34,12 @@ export type PlayerResolution =
       sync: false;
     }
   | { kind: "video"; src: string; provider: string; sync: false }
+  /**
+   * The room's own direct HLS link, read by the server as clear (no
+   * encryption, no DRM). Played by Katsodi's isolated stream page
+   * (/embed/stream) on the shared timeline; never a URL taken from a page.
+   */
+  | { kind: "stream"; src: string; provider: string; live: boolean; sync: false }
   | { kind: "discover"; provider: string; sync: false }
   | {
       kind: "external";
@@ -97,6 +108,15 @@ export function knownPlayer(input: string): PlayerResolution {
       provider: frameProvider(new URL(frame).hostname),
       sync: false,
     };
+  const tiktok = tiktokEmbed(url);
+  if (tiktok)
+    return { kind: "iframe", src: tiktok, provider: "TikTok", sync: false };
+  // A short share link: the server reads where TikTok redirects it.
+  if (tiktokShortLink(url))
+    return { kind: "discover", provider: "TikTok", sync: false };
+  // Profiles, sounds, tags: not one video TikTok's player can show.
+  if (tiktokHosts.includes(url.hostname))
+    return { kind: "external", reason: "unsupported", sync: false };
   const vk = vkEmbed(url);
   if (vk) return { kind: "iframe", src: vk, provider: "VK Видео", sync: false };
   // A plain VK video link asks the server, which uses VK's official API.
@@ -104,7 +124,7 @@ export function knownPlayer(input: string): PlayerResolution {
     return { kind: "discover", provider: "VK Видео", sync: false };
   if (vkHosts.includes(url.hostname))
     return { kind: "external", reason: "vkEmbedRequired", sync: false };
-  if (/\.(mp4|webm)$/i.test(url.pathname))
+  if (mediaFilePath(url))
     return { kind: "video", src: source.url, provider: "HTML5", sync: false };
   const plan = discoveryPlan(source.url);
   if (plan) return { kind: "discover", provider: plan.provider, sync: false };
@@ -164,6 +184,18 @@ export function readPlayerResolution(value: unknown): PlayerResolution | null {
     };
   if (typeof data.src !== "string") return null;
   if (retiredParserSource(data.src)) return null;
+  if (data.kind === "stream") {
+    const src = inspectSource(data.src)?.url;
+    return src && manifestPath(new URL(src)) === "hls"
+      ? {
+          kind: "stream",
+          src,
+          provider: new URL(src).hostname,
+          live: data.live === true,
+          sync: false,
+        }
+      : null;
+  }
   if (
     data.kind === "iframe" &&
     ["source-page", "discovered"].includes(String(data.presentation))

@@ -5,12 +5,20 @@
  * - Vimeo Player SDK           https://developer.vimeo.com/player/sdk
  * - SoundCloud Widget API      https://developers.soundcloud.com/docs/api/html5-widget
  * - VK Video player API        https://vk.com/js/api/videoplayer.js (its postMessage protocol)
+ * - TikTok embed player        https://developers.tiktok.com/doc/embed-player (postMessage)
+ * - Katsodi's own stream page (/embed/stream, hls.js) for a direct HLS link
  * Each SDK script is loaded once, only in rooms whose source can be synced.
  * Playing state is tracked from the providers' own events.
  */
 import { loadYouTubeApi, YT_STATE } from "./youtube-api";
 
-export type SyncKind = "youtube" | "vimeo" | "soundcloud" | "vk";
+export type SyncKind =
+  | "youtube"
+  | "vimeo"
+  | "soundcloud"
+  | "vk"
+  | "stream"
+  | "tiktok";
 export type AdapterEvent = "play" | "pause" | "ended" | "seek" | "error";
 export type PlayerAdapter = {
   /** Resolves false when the browser refused playback (autoplay policy). */
@@ -21,8 +29,12 @@ export type PlayerAdapter = {
   playing(): boolean;
   duration?(): Promise<number>;
   volume?(value: number): void;
+  /** A live stream: no position to seek to; play and pause only. */
+  live?(): boolean;
   destroy(): void;
 };
+/** What the stream page plays (the server-checked HLS link) and how. */
+export type StreamOptions = { src: string; controls: boolean };
 
 function loadScript(src: string, ready: () => boolean): Promise<void> {
   if (ready()) return Promise.resolve();
@@ -285,18 +297,305 @@ async function vk(frame: HTMLIFrameElement, emit: Emit) {
   } satisfies PlayerAdapter;
 }
 
+/** TikTok's player origin: commands go only there, events count only from there. */
+export const TIKTOK_ORIGIN = "https://www.tiktok.com";
+/** onStateChange codes of TikTok's embed player. */
+export const TIKTOK_STATE = {
+  INIT: -1,
+  ENDED: 0,
+  PLAYING: 1,
+  PAUSED: 2,
+  BUFFERING: 3,
+} as const;
+/**
+ * The frame URL for TikTok's player: autoplay=1 makes the player start (and
+ * answer its API) without a click on its cover; the room pauses it at once
+ * when the timeline is paused. Hosts get TikTok's controls, members none.
+ */
+export function tiktokFrameSrc(src: string, controls: boolean): string {
+  const url = new URL(src);
+  url.searchParams.set("autoplay", "1");
+  url.searchParams.set("controls", controls ? "1" : "0");
+  url.searchParams.set("rel", "0");
+  url.searchParams.set("music_info", "0");
+  url.searchParams.set("description", "0");
+  return url.href;
+}
+/**
+ * One TikTok player message ({type, value, "x-tiktok-player": true}) folded
+ * into the adapter's state. Pure, for tests. TikTok reports no seek event:
+ * a jump of the reported time against the time expected since the last
+ * report is a seek (TikTok reports the time while playing and after seeks).
+ */
+export function tiktokMessage(
+  state: {
+    ready: boolean;
+    playing: boolean;
+    time: number;
+    duration: number;
+    at: number;
+  },
+  data: unknown,
+  now: number,
+): AdapterEvent | "ready" | null {
+  if (!data || typeof data !== "object") return null;
+  const message = data as Record<string, unknown>;
+  if (message["x-tiktok-player"] !== true || typeof message.type !== "string")
+    return null;
+  const value = message.value;
+  switch (message.type) {
+    case "onPlayerReady":
+      state.ready = true;
+      return "ready";
+    case "onStateChange":
+      if (value === TIKTOK_STATE.PLAYING) {
+        if (state.playing) return null;
+        state.playing = true;
+        state.at = now;
+        return "play";
+      }
+      if (value === TIKTOK_STATE.PAUSED) {
+        if (!state.playing) return null;
+        state.playing = false;
+        return "pause";
+      }
+      if (value === TIKTOK_STATE.ENDED) {
+        state.playing = false;
+        return "ended";
+      }
+      return null;
+    case "onCurrentTime": {
+      const time = (value as { currentTime?: unknown } | null)?.currentTime;
+      const length = (value as { duration?: unknown } | null)?.duration;
+      if (typeof length === "number" && Number.isFinite(length) && length > 0)
+        state.duration = length;
+      if (typeof time !== "number" || !Number.isFinite(time) || time < 0)
+        return null;
+      const expected = state.playing
+        ? state.time + Math.max(0, now - state.at) / 1000
+        : state.time;
+      // TikTok loops a clip to 0 at its end; that is no seek.
+      const looped = state.duration > 0 && time < 1 && expected >= state.duration - 1.5;
+      const jumped = Math.abs(time - expected) > 1.5 && !looped;
+      state.time = time;
+      state.at = now;
+      return jumped ? "seek" : null;
+    }
+    // onError is deprecated in favour of onPlayerError; both arrive together.
+    // 3002 AUTOPLAY_ERROR: the browser refused to start it; it still plays
+    // on the room's play (after a gesture on this page), so it is no failure.
+    case "onPlayerError": {
+      state.playing = false;
+      const code = (value as { errorCode?: unknown } | null)?.errorCode;
+      return code === 3002 ? null : "error";
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * TikTok's embed player: it answers postMessage commands (play, pause,
+ * seekTo, mute, unMute) and reports onPlayerReady, onStateChange,
+ * onCurrentTime and onPlayerError. Autoplay in the browser starts muted, so
+ * playing unmutes (allowed after a gesture on this page). The start that
+ * autoplay=1 causes is not the room's: it is paused at once and not
+ * reported, unless the room has already given a command.
+ */
+async function tiktok(frame: HTMLIFrameElement, emit: Emit) {
+  const state = { ready: false, playing: false, time: 0, duration: 0, at: 0 };
+  let listener: (event: MessageEvent) => void = () => {};
+  let failed = false;
+  // Until the room asks to play or autoplay's start has been undone.
+  let autoplay = true;
+  let swallowPause = false;
+  const loaded = performance.now();
+  const send = (type: string, value?: unknown) =>
+    frame.contentWindow?.postMessage(
+      { type, value, "x-tiktok-player": true },
+      TIKTOK_ORIGIN,
+    );
+  const command = () => {
+    autoplay = false;
+    swallowPause = false;
+  };
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("sdk")), 20000);
+    listener = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow || event.origin !== TIKTOK_ORIGIN)
+        return;
+      const result = tiktokMessage(state, event.data, performance.now());
+      if (result === "ready") {
+        clearTimeout(timer);
+        resolve();
+      } else if (result === "play" && autoplay) {
+        autoplay = false;
+        if (performance.now() - loaded < 15000) {
+          swallowPause = true;
+          send("pause");
+        } else emit(result);
+      } else if (result === "pause" && swallowPause) {
+        swallowPause = false;
+      } else if (result === "error") {
+        failed = true;
+        emit("error");
+      } else if (result) emit(result);
+    };
+    window.addEventListener("message", listener);
+  });
+  return {
+    async play() {
+      if (failed) return false;
+      command();
+      send("unMute");
+      send("play");
+      await new Promise((r) => setTimeout(r, 1500));
+      return state.playing;
+    },
+    pause: () => send("pause"),
+    seek: (s) => {
+      state.time = s;
+      state.at = performance.now();
+      send("seekTo", s);
+    },
+    time: async () =>
+      state.playing
+        ? state.time + Math.max(0, performance.now() - state.at) / 1000
+        : state.time,
+    duration: async () => state.duration,
+    playing: () => state.playing,
+    volume: (value) => send(value > 0 ? "unMute" : "mute"),
+    destroy: () => window.removeEventListener("message", listener),
+  } satisfies PlayerAdapter;
+}
+
+/**
+ * Katsodi's stream page (src/lib/server/stream-player-page.ts). The frame
+ * has an opaque origin (sandbox without allow-same-origin), so messages are
+ * matched by their source window, not an origin.
+ */
+async function stream(
+  frame: HTMLIFrameElement,
+  emit: Emit,
+  options: StreamOptions,
+) {
+  let time = 0,
+    length = 0,
+    paused = true,
+    live = false,
+    next = 0,
+    listener: (event: MessageEvent) => void = () => {};
+  const waiting = new Map<number, (ok: boolean) => void>();
+  const send = (message: Record<string, unknown>) =>
+    frame.contentWindow?.postMessage({ katsodiStream: 1, ...message }, "*");
+  await new Promise<void>((resolve, reject) => {
+    let sent = false;
+    const poke = setInterval(() => send({ op: "hello" }), 300);
+    const timer = setTimeout(() => {
+      clearInterval(poke);
+      reject(new Error("sdk"));
+    }, 25000);
+    const settle = (error?: Error) => {
+      clearInterval(poke);
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    listener = (event: MessageEvent) => {
+      if (event.source !== frame.contentWindow) return;
+      const data = (event.data ?? {}) as Record<string, unknown>;
+      if (data.katsodiStream !== 1) return;
+      if (typeof data.time === "number" && Number.isFinite(data.time))
+        time = data.time;
+      if (typeof data.duration === "number" && Number.isFinite(data.duration))
+        length = data.duration;
+      if (typeof data.paused === "boolean") paused = data.paused;
+      if (typeof data.live === "boolean") live = data.live;
+      switch (data.ev) {
+        case "page":
+          if (!sent) {
+            sent = true;
+            clearInterval(poke);
+            send({ op: "load", src: options.src, controls: options.controls });
+          }
+          break;
+        case "ready":
+          settle();
+          break;
+        case "play":
+          emit("play");
+          break;
+        case "pause":
+          emit("pause");
+          break;
+        case "ended":
+          emit("ended");
+          break;
+        case "seek":
+          emit("seek");
+          break;
+        case "played": {
+          const done = waiting.get(Number(data.id));
+          waiting.delete(Number(data.id));
+          done?.(data.ok === true);
+          break;
+        }
+        case "error":
+          settle(new Error(String(data.code ?? "stream")));
+          emit("error");
+          break;
+      }
+    };
+    window.addEventListener("message", listener);
+  });
+  return {
+    play: () =>
+      new Promise<boolean>((resolve) => {
+        const id = ++next;
+        waiting.set(id, resolve);
+        send({ op: "play", id });
+        setTimeout(() => {
+          if (waiting.delete(id)) resolve(false);
+        }, 4000);
+      }),
+    pause: () => send({ op: "pause" }),
+    seek: (s) => {
+      if (live) return;
+      time = s;
+      send({ op: "seek", time: s });
+    },
+    time: async () => time,
+    duration: async () => length,
+    playing: () => !paused,
+    live: () => live,
+    volume: (value) => send({ op: "volume", value }),
+    destroy: () => {
+      window.removeEventListener("message", listener);
+      waiting.forEach((done) => done(false));
+      waiting.clear();
+    },
+  } satisfies PlayerAdapter;
+}
+
 export function createAdapter(
   kind: SyncKind,
   frame: HTMLIFrameElement,
   emit: Emit,
+  options?: StreamOptions,
 ): Promise<PlayerAdapter> {
+  if (kind === "stream")
+    return options
+      ? stream(frame, emit, options)
+      : Promise.reject(new Error("sdk"));
   return kind === "youtube"
     ? youtube(frame, emit)
     : kind === "vimeo"
       ? vimeo(frame, emit)
       : kind === "vk"
         ? vk(frame, emit)
-        : soundcloud(frame, emit);
+        : kind === "tiktok"
+          ? tiktok(frame, emit)
+          : soundcloud(frame, emit);
 }
 
 /** The adapter for an embed URL, by its exact official player host. */
@@ -314,6 +613,11 @@ export function adapterKind(src: string): SyncKind | null {
       new URL(src).searchParams.get("js_api") === "1"
     )
       return "vk";
+    if (
+      hostname === "www.tiktok.com" &&
+      /^\/player\/v1\/\d{15,21}\/?$/.test(new URL(src).pathname)
+    )
+      return "tiktok";
   } catch {
     /* Not a URL. */
   }

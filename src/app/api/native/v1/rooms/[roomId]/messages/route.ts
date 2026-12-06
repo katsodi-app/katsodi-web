@@ -29,6 +29,16 @@ export async function POST(
         initialResult,
         formFrom({ room: roomId, body: body.body }),
       );
+    // A reply (migration 3000): `{ "body": "…", "replyTo": "<message id>" }`.
+    else if (
+      keys.length === 2 &&
+      keys.includes("body") &&
+      keys.includes("replyTo")
+    )
+      result = await sendMessage(
+        initialResult,
+        formFrom({ room: roomId, body: body.body, reply: body.replyTo }),
+      );
     else if (keys.length === 1 && keys[0] === "sticker")
       result = await sendSticker(
         initialResult,

@@ -21,7 +21,13 @@ import { initialResult } from "@/lib/server/contracts";
 import type { QueueItem } from "@/lib/server/network-data";
 import { inspectSource } from "@/lib/providers";
 import { ActionStatus } from "./account-forms";
+import {
+  MediaPreview,
+  previewAllowsAdd,
+  useMediaPreview,
+} from "./media-preview";
 import { MusicSuggestion } from "./music-suggestion";
+import { KIcon } from "./icons/k-icon";
 import { useWorkspace } from "./workspace-provider";
 
 /** "youtube.com/watch?v=…" style label for a queued link. */
@@ -60,6 +66,10 @@ function QueueRow({
       onChanged();
   }, [played, removed, onChanged]);
   const source = inspectSource(item.url);
+  // The link's details (the same check as the add form), on request only.
+  const [info, setInfo] = useState(false);
+  const details = useMediaPreview(roomId, info ? item.url : "");
+  const infoId = `queue-info-${item.id}`;
   return (
     <li className="queue-row">
       <span className="queue-icon" aria-hidden="true">
@@ -71,6 +81,17 @@ function QueueRow({
           {shortLink(item.url)}
         </a>
       </span>
+      <button
+        type="button"
+        className="queue-action"
+        aria-label={info ? n.queueInfoHide : n.queueInfo}
+        title={info ? n.queueInfoHide : n.queueInfo}
+        aria-expanded={info}
+        aria-controls={infoId}
+        onClick={() => setInfo(!info)}
+      >
+        <KIcon name="info" size={15} filled={info} />
+      </button>
       {canHost && (
         <form action={play}>
           <input type="hidden" name="room" value={roomId} />
@@ -101,6 +122,11 @@ function QueueRow({
       {(played.status === "error" || removed.status === "error") && (
         <ActionStatus result={played.status === "error" ? played : removed} />
       )}
+      {info && (
+        <div className="queue-info" id={infoId}>
+          <MediaPreview state={details.state} onRetry={details.retry} />
+        </div>
+      )}
     </li>
   );
 }
@@ -112,6 +138,8 @@ export function RoomQueue({
   userId,
   onChanged,
   format = "video",
+  onUseScreen,
+  onUseBrowser,
 }: {
   roomId: string;
   queue: QueueItem[];
@@ -120,6 +148,10 @@ export function RoomQueue({
   onChanged: () => void;
   /** Music rooms: any member switches tracks; playlists can be imported. */
   format?: "video" | "music";
+  /** A link the player cannot show: hand it to screen sharing… */
+  onUseScreen?: (url: string) => void;
+  /** …or to the shared browser's address field. */
+  onUseBrowser?: (url: string) => void;
 }) {
   const { t } = useWorkspace();
   const n = t.network;
@@ -136,6 +168,9 @@ export function RoomQueue({
   const addForm = useRef<HTMLFormElement>(null);
   const [suggest, setSuggest] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  // The link being typed: checked against the shared provider registry.
+  const [link, setLink] = useState("");
+  const preview = useMediaPreview(roomId, link);
   useEffect(() => {
     if (imported.status === "success" || mixed.status === "success")
       onChanged();
@@ -147,6 +182,12 @@ export function RoomQueue({
   useEffect(() => {
     if (added.status === "success" || next.status === "success") onChanged();
   }, [added, next, onChanged]);
+  // A successful add clears the form, and with it the preview.
+  const [addedSeen, setAddedSeen] = useState(added);
+  if (addedSeen !== added) {
+    setAddedSeen(added);
+    if (added.status === "success") setLink("");
+  }
   return (
     <div className="room-queue">
       {music && (
@@ -206,15 +247,26 @@ export function RoomQueue({
           required
           maxLength={2048}
           placeholder={n.queueUrl}
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
+          aria-describedby="queue-media-preview"
         />
         <button
           className="button button-primary button-small"
-          disabled={adding}
+          disabled={adding || !previewAllowsAdd(preview.state)}
         >
           <Plus size={15} />
           {n.queueAdd}
         </button>
       </form>
+      <div id="queue-media-preview">
+        <MediaPreview
+          state={preview.state}
+          onRetry={preview.retry}
+          onUseScreen={onUseScreen}
+          onUseBrowser={onUseBrowser}
+        />
+      </div>
       {added.status === "error" && <ActionStatus result={added} />}
       {suggest && (
         <MusicSuggestion

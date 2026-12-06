@@ -34,7 +34,7 @@ test.beforeAll(async ({ request }) => {
           builder.onResolve(
             {
               filter:
-                /^@\/lib\/server\/(auth|room|browser|friend|progression|fandom)-actions$/,
+                /^@\/lib\/server\/(auth|room|browser|friend|progression|fandom|media)-actions$/,
             },
             (args) => ({ path: args.path, namespace: "test-actions" }),
           );
@@ -82,6 +82,7 @@ test.beforeAll(async ({ request }) => {
               "changeFriendship",
               "requestFandom",
               "decideFandomRequest",
+              "previewMedia",
             ]
               .map(
                 // Each stub records its call so tests can check what was sent.

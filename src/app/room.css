@@ -188,6 +188,14 @@
   border: 0;
   border-radius: 0;
   background: transparent;
+  /* The sticker picker opens above the composer and may cover the voice
+     strip and tabs; clipping it here hid its upper rows behind them. */
+  overflow: visible;
+}
+.room-workspace .sticker-picker {
+  max-height: min(360px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .room-workspace .chat-messages {
   flex: 1;
@@ -475,6 +483,129 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* "Add to room" link check under the queue form */
+.media-preview {
+  display: grid;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  font-size: var(--text-sm);
+}
+.media-preview p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.media-preview-checking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted-foreground);
+}
+.media-preview-checking svg {
+  animation: media-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-preview-checking svg {
+    animation: none;
+  }
+}
+@keyframes media-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.media-preview-problem > p:first-child svg {
+  flex: none;
+  color: var(--warning, var(--accent));
+}
+.media-preview-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.media-preview-item img {
+  flex: none;
+  width: 64px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+.media-preview-item div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.media-preview-item strong,
+.media-preview-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-preview-item span,
+.media-preview-limit {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.media-preview-clients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+}
+.media-preview-clients li {
+  display: flex;
+  gap: 4px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  color: var(--muted-foreground);
+}
+.media-preview-clients li span {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.media-preview-clients li[data-here] {
+  outline: 1px solid var(--border-strong);
+}
+.media-preview-scan {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+.media-preview-scan > span {
+  color: var(--muted-foreground);
+}
+.media-preview-scan ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.media-preview-scan li {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-preview .button {
+  justify-self: start;
+}
+
 .queue-empty,
 .queue-hint {
   margin: var(--space-3) 0 0;
@@ -740,8 +871,14 @@
 }
 .demo-screen {
   position: relative;
-  width: 100%;
+  /* Exactly the stream's shape, never stretched: no black bars around it. */
+  width: min(100%, calc(70vh * var(--demo-aspect, 1.777778)));
   max-height: 70vh;
+  background: #000;
+}
+/* A shared screen or browser sits on the page itself, not in a black box. */
+.demo-canvas:has(> .demo-screen:not([hidden])) {
+  background: transparent;
 }
 .demo-screen[hidden] {
   display: none;
@@ -1070,4 +1207,520 @@ polyline.demo-highlighter {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---- One room on every device: the apps' layout on the website ---------- */
+.stage-switch {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.stage-switch button .k-icon {
+  flex: none;
+}
+/* The queue lives under the player, as in the apps. */
+.room-player-queue {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.queue-info {
+  flex-basis: 100%;
+  padding-left: 48px;
+}
+.queue-info .media-preview {
+  margin: 0;
+}
+.media-preview-elsewhere {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+.media-preview-elsewhere > span {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.media-preview-elsewhere > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+/* Services, Search and "Open on each device" share one card look. */
+.room-services,
+.room-search {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.room-services header h2,
+.room-search header h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.room-services header p,
+.room-search header p,
+.room-services-note,
+.room-search-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.room-services h3 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-base);
+}
+.room-services-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.room-services-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.room-services-chips button[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.room-services-form,
+.room-search-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 4px 4px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+  color: var(--muted-foreground);
+}
+.room-services-form input,
+.room-search-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  outline: none;
+}
+.room-services-form:focus-within,
+.room-search-form:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.room-services-subs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-services-subs li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+}
+.room-services-subs small {
+  color: var(--muted-foreground);
+}
+.room-search-status p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.room-search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-search-hit {
+  display: grid;
+  width: 100%;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.room-search-hit:hover .room-search-cover img {
+  transform: scale(1.03);
+}
+.room-search-hit:disabled {
+  cursor: default;
+}
+.room-search-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  color: var(--muted-foreground);
+}
+.room-search-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--duration-fast) ease;
+}
+.room-search-cover em {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: var(--weight-semibold);
+}
+.room-search-cover em.is-live {
+  background: var(--danger);
+}
+.room-search-text {
+  display: grid;
+  gap: 2px;
+}
+.room-search-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--text-sm);
+}
+.room-search-text small {
+  color: var(--muted-foreground);
+}
+.room-search-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.room-search-hit:disabled .room-search-add {
+  color: var(--success);
+}
+/* Screen sharing: the apps' two cards, a link or a window. */
+.demo-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.demo-start-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.demo-start-card h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-base);
+}
+.demo-start-card p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+.demo-start-card input {
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+.demo-start-card .button {
+  justify-self: start;
+}
+.stage-browser {
+  gap: var(--space-3);
+}
+/* One thing fills the Browser tab: the running shared browser, else the room
+   website once one is set; the other stays a compact card. */
+.stage-browser:not(.has-site) > .room-website > .player-state,
+.stage-browser.has-browser > .room-website > .player-state {
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
+}
+.stage-browser:not(.has-site) > .room-website > .player-state > svg,
+.stage-browser.has-site:not(.has-browser) > .shared-browser-empty > svg,
+.stage-browser.has-site:not(.has-browser) > .shared-browser-empty > small {
+  display: none;
+}
+.stage-browser.has-site:not(.has-browser) > .shared-browser-empty {
+  padding: var(--space-4) var(--space-5);
+}
+.room-fullscreen:is(:fullscreen, .is-fullscreen)
+  .stage-browser:not(.has-site)
+  > .room-website,
+.room-fullscreen:is(:fullscreen, .is-fullscreen)
+  .stage-browser.has-site:not(.has-browser)
+  > .shared-browser {
+  flex: none;
+}
+/* The people button: faces and a count, the most visible thing in the header. */
+.room-tabs-pc [role="tab"].room-people-pill {
+  flex: 0 1 auto;
+  margin-bottom: 6px;
+  min-height: 38px;
+  padding: 0 var(--space-3) 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-elevated);
+  color: var(--foreground);
+}
+.room-tabs-pc [role="tab"].room-people-pill[data-state="active"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface-elevated));
+}
+.room-people-faces {
+  display: inline-flex;
+}
+.room-people-faces > * {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--surface-elevated);
+  border-radius: 50%;
+}
+.room-people-faces > * + * {
+  margin-left: -9px;
+}
+/* Voice as one strip under the header, as in the apps. */
+.room-voice-strip {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.voice-lounge.voice-strip {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.voice-strip-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.voice-strip-symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  color: var(--accent);
+}
+.voice-strip-people {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.voice-strip-avatar {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+.voice-strip-avatar + .voice-strip-avatar {
+  margin-left: -8px;
+}
+.voice-strip-avatar.is-speaking {
+  border-color: var(--success);
+}
+.voice-strip .voice-state {
+  flex: none;
+  font-size: var(--text-xs);
+}
+.voice-strip .voice-controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+/* One row on phones too: the call button gives way, never the controls. */
+.voice-strip .voice-control-group {
+  flex: none;
+}
+.voice-strip .voice-controls :is(.voice-join, .voice-hangup) {
+  min-width: 0;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+.voice-strip .voice-controls :is(.voice-join, .voice-hangup) span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.voice-strip .voice-control-group button,
+.voice-strip .voice-join,
+.voice-strip .voice-hangup {
+  min-height: 34px;
+}
+.voice-strip .voice-settings {
+  max-height: 40vh;
+  overflow: auto;
+}
+/* Chat: replies, copy and the bots switch. */
+.message-quote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-left: 2px solid var(--author, var(--border));
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.message-quote strong {
+  flex: none;
+  color: var(--foreground);
+}
+.message-quote span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.message-actions {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--t-quick, 120ms) var(--ease-out, ease);
+}
+.message-actions form {
+  position: static;
+  margin: 0;
+  opacity: 1;
+}
+.message-actions button {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 26px;
+}
+.chat-message:hover .message-actions,
+.chat-message:focus-within .message-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .message-actions {
+    position: static;
+    opacity: 1;
+    background: none;
+  }
+}
+.chat-reply-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  font-size: var(--text-sm);
+}
+.chat-reply-preview > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.chat-reply-preview small {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-bots-hidden {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.members-hide-bots {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.members-hide-bots span {
+  display: grid;
+}
+.members-hide-bots small {
+  color: var(--muted-foreground);
+}
+.member-you {
+  color: var(--muted-foreground);
+  font-weight: var(--weight-regular, 400);
+}
+/* "· You" stays on the name line (other member smalls are block lines). */
+.member-details strong .member-you {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
 }

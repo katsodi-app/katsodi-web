@@ -4,6 +4,20 @@ import { knownPlayer, type PlayerResolution } from "../player";
 import { oembedPlayer, pagePlayerSignals } from "./page-player-parser";
 import { publicPlayerPage, PublicPageError } from "./public-player-request";
 import { knownOembed, type OembedProvider } from "./oembed-providers";
+import type { PageInventory } from "./page-player-inventory";
+
+/** Why a page's player could not be used, for the "add to room" preview. */
+export type DiscoveryRefusal = "challenge" | "frame" | "denied" | "notFound";
+/** What discovery saw on the way, filled in when a caller passes one. */
+export type DiscoveryReport = {
+  pages: PageInventory[];
+  refusals: Set<DiscoveryRefusal>;
+  /** The first page's own failure (e.g. it was a manifest, not HTML). */
+  topError?: PublicPageError;
+};
+export function discoveryReport(): DiscoveryReport {
+  return { pages: [], refusals: new Set() };
+}
 export function embeddingBlocked(headers: Headers) {
   if (headers.has("x-frame-options")) return true;
   const policies = headers.get("content-security-policy") || "";
@@ -11,7 +25,10 @@ export function embeddingBlocked(headers: Headers) {
     ...policies.matchAll(/(?:^|[;,])\s*frame-ancestors\s+([^;,]+)/gi),
   ].some((m) => m[1].trim() !== "*");
 }
-export async function genericPlayer(input: string): Promise<PlayerResolution> {
+export async function genericPlayer(
+  input: string,
+  report?: DiscoveryReport,
+): Promise<PlayerResolution> {
   const deadline = Date.now() + 20000;
   const visited = new Set<string>();
   let blocked = false,
@@ -35,6 +52,10 @@ export async function genericPlayer(input: string): Promise<PlayerResolution> {
     try {
       const page = await publicPlayerPage(url, deadline);
       const signals = pagePlayerSignals(page.body, page.url);
+      report?.pages.push(signals.inventory);
+      // A page that only redirects (meta refresh) is followed like a redirect.
+      if (signals.refresh && !signals.native && !signals.frames.length && !signals.oembed.length)
+        return visit(signals.refresh, depth, declared);
       // Keep the original embedded player's UI, ads and own origin intact.
       if (
         depth > 0 &&
@@ -64,8 +85,10 @@ export async function genericPlayer(input: string): Promise<PlayerResolution> {
         if (result) return result;
       }
       if (signals.native || declared) {
-        if (embeddingBlocked(page.headers)) blocked = true;
-        else
+        if (embeddingBlocked(page.headers)) {
+          blocked = true;
+          report?.refusals.add("frame");
+        } else
           return {
             kind: "iframe",
             src: page.url,
@@ -78,6 +101,14 @@ export async function genericPlayer(input: string): Promise<PlayerResolution> {
       if (error instanceof PublicPageError && error.reason === "blocked")
         blocked = true;
       else unavailable = true;
+      if (report && error instanceof PublicPageError) {
+        if (depth === 0) report.topError = error;
+        if (error.detail === "challenge") report.refusals.add("challenge");
+        else if (error.reason === "blocked" && depth === 0)
+          report.refusals.add("denied");
+        else if (error.detail === "notFound" && depth === 0)
+          report.refusals.add("notFound");
+      }
     }
     return null;
   }

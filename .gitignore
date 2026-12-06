@@ -27,3 +27,6 @@ native-desktop/staging/
 .obsidian/
 brag-output/
 .vercel/
+
+# Local Python tools (Scrapling)
+.venv/

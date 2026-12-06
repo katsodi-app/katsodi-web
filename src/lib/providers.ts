@@ -14,7 +14,15 @@ export const vkHosts = [
   "www.vkvideo.ru",
   "m.vkvideo.ru",
 ];
-const provider = (id: string, name: string, hosts: string[]): Provider => ({
+/** TikTok's sites; vm. and vt. serve short share links that redirect to a video page. */
+export const tiktokHosts = [
+  "tiktok.com",
+  "www.tiktok.com",
+  "m.tiktok.com",
+  "vm.tiktok.com",
+  "vt.tiktok.com",
+];
+const provider =(id: string, name: string, hosts: string[]): Provider => ({
   id,
   name,
   hosts,
@@ -53,6 +61,7 @@ export const providers: Provider[] = [
   provider("kick", "Kick", ["kick.com", "www.kick.com"]),
   provider("googledrive", "Google Drive", ["drive.google.com"]),
   provider("ok", "OK Видео", ["ok.ru", "www.ok.ru", "m.ok.ru"]),
+  provider("tiktok", "TikTok", tiktokHosts),
 ];
 const kickReserved = new Set([
   "browse",
@@ -104,6 +113,41 @@ export function rutubeEmbed(url: URL): string | null {
     /^\/(?:video|play\/embed)\/([0-9a-f]{32})\/?$/i,
   )?.[1];
   return id ? `https://rutube.ru/play/embed/${id.toLowerCase()}` : null;
+}
+/**
+ * The id of a TikTok video from its page (tiktok.com/@user/video/<id>), an
+ * older embed (/embed/v2/<id>, /embed/<id>, m.tiktok.com/v/<id>.html) or the
+ * player itself (/player/v1/<id>). Short share links (vm./vt.tiktok.com)
+ * name no id: the server reads their redirect (src/lib/server/tiktok-link.ts).
+ */
+export function tiktokVideoId(url: URL): string | null {
+  if (!["tiktok.com", "www.tiktok.com", "m.tiktok.com"].includes(url.hostname))
+    return null;
+  return (
+    url.pathname.match(
+      /^\/(?:@[A-Za-z0-9._]{0,40}\/video|embed\/v2|embed|player\/v1)\/(\d{15,21})\/?$/,
+    )?.[1] ??
+    url.pathname.match(/^\/v\/(\d{15,21})\.html$/)?.[1] ??
+    null
+  );
+}
+/** A TikTok short share link (vm.tiktok.com/<code>, vt.tiktok.com/<code>). */
+export function tiktokShortLink(url: URL): boolean {
+  return (
+    ["vm.tiktok.com", "vt.tiktok.com"].includes(url.hostname) &&
+    /^\/[A-Za-z0-9]{5,20}\/?$/.test(url.pathname)
+  );
+}
+/**
+ * TikTok's official embed player (developers.tiktok.com/doc/embed-player)
+ * for a video. Its postMessage API (play, pause, seekTo, mute, unMute and
+ * the onPlayerReady/onStateChange/onCurrentTime events) keeps the room on
+ * one timeline. The synced players add autoplay=1: without it TikTok's
+ * player answers nothing until someone clicks its cover.
+ */
+export function tiktokEmbed(url: URL): string | null {
+  const id = tiktokVideoId(url);
+  return id ? `https://www.tiktok.com/player/v1/${id}?rel=0` : null;
 }
 /** OK's own player for a video page (ok.ru/video/<id>). */
 export function okEmbed(url: URL): string | null {
@@ -289,6 +333,13 @@ export function youtubeVideoId(url: URL): string | null {
         : url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)$/)?.[1];
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
+/**
+ * A public video file link (.mp4/.webm). A wiki's file description page
+ * ("/wiki/File:Clip.webm") is an HTML page about the file, not the file.
+ */
+export function mediaFilePath(url: URL) {
+  return /\.(mp4|webm)$/i.test(url.pathname) && !/\/wiki\/[^/]+:/.test(url.pathname);
+}
 export function inspectSource(
   input: string,
 ): { url: string; domain: string; provider: Provider } | null {
@@ -318,7 +369,7 @@ export function inspectSource(
       providers.find((p) => p.hosts.includes(host)) ??
       provider("external", host, [host]);
     const embeddable =
-      !!youtubeVideoId(url) || /\.(mp4|webm)$/i.test(url.pathname);
+      !!youtubeVideoId(url) || mediaFilePath(url);
     return {
       url: url.href,
       domain: host,

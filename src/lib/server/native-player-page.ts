@@ -1,9 +1,13 @@
 /**
  * The provider-only page the desktop client's player helper opens. It holds
  * one official embed (YouTube IFrame API, Vimeo Player SDK, SoundCloud
- * Widget API, Spotify iFrame API or Twitch Embed API, or a player without an
+ * Widget API, Spotify iFrame API, Twitch Embed API or TikTok's embed player
+ * and its postMessage API, or a player without an
  * API: Kick, Google Drive, Rutube, OK, whose <video> the helper's
- * frame script reports and drives) and a tiny control surface the helper drives with
+ * frame script reports and drives), a player found on a public page (kind
+ * "page", sandboxed, each person on their own) or a direct HLS stream the
+ * server read as unencrypted (kind "stream", the engine's own HLS playback
+ * in a <video>), and a tiny control surface the helper drives with
  * runJavaScript: no Katsodi navigation, account, chat or data. It is served
  * from the API origin itself, so providers see a real origin instead of a
  * spoofed one.
@@ -20,14 +24,6 @@ export const PLAYER_ORIGINS = [
   "https://w.soundcloud.com",
   "https://open.spotify.com",
   "https://player.twitch.tv",
-];
-/** Players without an API, kept in step through the helper's frame script. */
-export const FRAME_ORIGINS = [
-  "https://clips.twitch.tv",
-  "https://player.kick.com",
-  "https://drive.google.com",
-  "https://rutube.ru",
-  "https://ok.ru",
 ];
 
 const SCRIPT = String.raw`
@@ -74,8 +70,10 @@ const SCRIPT = String.raw`
       : (url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)$/) || [])[1];
     return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
   }
-  function frame(src) {
+  function frame(src, sandbox) {
     const el = document.createElement("iframe");
+    // Before the first navigation: a sandbox added later would not apply.
+    if (sandbox) el.setAttribute("sandbox", sandbox);
     el.src = src;
     el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     el.referrerPolicy = "strict-origin-when-cross-origin";
@@ -317,6 +315,72 @@ const SCRIPT = String.raw`
       destroy: () => { window.removeEventListener("message", listener); el.remove(); },
     };
   }
+  // TikTok: its embed player (www.tiktok.com/player/v1/<id>) answers
+  // postMessage commands (play, pause, seekTo, mute, unMute) and reports
+  // onPlayerReady, onStateChange, onCurrentTime and onPlayerError
+  // (developers.tiktok.com/doc/embed-player). autoplay=1 makes it answer
+  // without a click on its cover; that first start is undone unless the
+  // room has already asked to play.
+  async function tiktok(url, controls, mine) {
+    const id = (url.pathname.match(/^\/player\/v1\/(\d{15,21})\/?$/) || [])[1];
+    if (url.hostname !== "www.tiktok.com" || !id) return fail("unsupported", mine);
+    const el = frame("https://www.tiktok.com/player/v1/" + id + "?autoplay=1&rel=0&music_info=0&description=0" +
+      "&controls=" + (controls ? 1 : 0));
+    // A vertical (9:16) video: pillarboxed on the black stage, not stretched.
+    el.className = "vertical";
+    const target = "https://www.tiktok.com";
+    let time = 0, at = 0, length = 0, state = -1, commanded = false, swallow = false;
+    const send = (type, value) => { if (el.contentWindow) el.contentWindow.postMessage({ type, value, "x-tiktok-player": true }, target); };
+    const now = () => performance.now();
+    const current = () => (state === 1 ? time + Math.max(0, now() - at) / 1000 : time);
+    const listener = (event) => {
+      if (event.source !== el.contentWindow || event.origin !== target) return;
+      const data = event.data;
+      if (!data || typeof data !== "object" || data["x-tiktok-player"] !== true || mine !== generation) return;
+      const value = data.value;
+      if (data.type === "onStateChange") {
+        if (value === 1 && state !== 1) {
+          time = current(); at = now(); state = 1;
+          // autoplay's own start: not the room's.
+          if (!commanded) { commanded = true; swallow = true; send("pause"); return; }
+          playing = true; emit("play");
+        } else if (value === 2 && state === 1) {
+          time = current(); state = 2; playing = false;
+          if (swallow) { swallow = false; return; }
+          emit("pause");
+        } else if (value === 0) { state = 0; playing = false; emit("ended"); }
+      } else if (data.type === "onCurrentTime" && value && typeof value === "object") {
+        if (Number(value.duration) > 0) length = Number(value.duration);
+        const t = Number(value.currentTime);
+        if (!isFinite(t) || t < 0) return;
+        const expected = current();
+        const looped = length > 0 && t < 1 && expected >= length - 1.5;
+        time = t; at = now();
+        if (Math.abs(t - expected) > 1.5 && !looped) emit("seek");
+      } else if (data.type === "onPlayerError" && value && value.errorCode !== 3002) {
+        // 1002 VIDEO_EMBED_BANNED: the author does not allow embedding.
+        fail(value.errorCode === 1002 ? "embed_blocked" : "provider", mine);
+      }
+    };
+    window.addEventListener("message", listener);
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { window.removeEventListener("message", ready); reject(new Error("sdk")); }, 20000);
+      const ready = (event) => {
+        if (event.source !== el.contentWindow || event.origin !== target || !event.data || event.data.type !== "onPlayerReady") return;
+        clearTimeout(timer); window.removeEventListener("message", ready); resolve();
+      };
+      window.addEventListener("message", ready);
+    });
+    const command = () => { commanded = true; swallow = false; };
+    return {
+      play: () => { command(); send("unMute"); send("play"); },
+      pause: () => send("pause"),
+      seek: (s) => { time = s; at = now(); send("seekTo", s); },
+      volume: (v) => send(v > 0 ? "unMute" : "mute"),
+      time: async () => current(), length: async () => length,
+      destroy: () => { window.removeEventListener("message", listener); el.remove(); },
+    };
+  }
   // Twitch: the official Embed API (play, pause, seek, time) for a channel
   // or a past broadcast; a live channel follows play and pause only. Clips
   // have no API: their player is driven like the frame players below.
@@ -425,7 +489,59 @@ const SCRIPT = String.raw`
       destroy: () => { clearInterval(nudge); window.removeEventListener("message", listener); stage.replaceChildren(); },
     };
   }
-  const kinds = { youtube, vimeo, soundcloud, spotify, embed, vk, twitch, frame: framed };
+  // A player found on a public page (the room's server resolved it and
+  // checked the page allows framing): its own controls, each person on
+  // their own, as on the website. Sandboxed: it plays, but cannot navigate
+  // this page or open windows here (popups go to the system browser).
+  async function page(url, controls, mine) {
+    const el = frame(url.href, "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox");
+    return {
+      play: () => {}, pause: () => {}, seek: () => {}, volume: () => {},
+      time: async () => 0, length: async () => 0,
+      destroy: () => el.remove(),
+    };
+  }
+  // A direct HLS stream (an .m3u8 link the server read as unencrypted; the
+  // app gets it only then): the engine's own HLS playback in a <video>, on
+  // the room's shared timeline. A live stream follows play and pause only.
+  // Nothing is fetched here but what the video element itself asks for.
+  async function stream(url, controls, mine) {
+    const el = document.createElement("video");
+    if (!/\.m3u8?$/i.test(url.pathname) || !el.canPlayType("application/vnd.apple.mpegurl"))
+      return fail("unsupported", mine);
+    el.playsInline = true;
+    el.preload = "auto";
+    el.controls = !!controls;
+    el.src = url.href;
+    stage.replaceChildren(el);
+    const loaded = await new Promise((resolve) => {
+      const timer = setTimeout(() => finish(false), 20000);
+      function finish(ok) {
+        clearTimeout(timer);
+        el.removeEventListener("loadedmetadata", good);
+        el.removeEventListener("error", bad);
+        resolve(ok);
+      }
+      const good = () => finish(true), bad = () => finish(false);
+      el.addEventListener("loadedmetadata", good);
+      el.addEventListener("error", bad);
+    });
+    if (mine !== generation) return;
+    if (!loaded) return fail("provider", mine);
+    const live = () => !isFinite(el.duration);
+    el.addEventListener("play", () => { if (mine === generation) { playing = true; emit("play"); } });
+    el.addEventListener("pause", () => { if (mine === generation && !el.ended) { playing = false; emit("pause"); } });
+    el.addEventListener("ended", () => { if (mine === generation) { playing = false; emit("ended"); } });
+    el.addEventListener("seeked", () => { if (mine === generation) emit("seek"); });
+    el.addEventListener("error", () => fail("provider", mine));
+    return {
+      play: () => el.play().catch(() => fail("blocked", mine)), pause: () => el.pause(),
+      seek: (s) => { if (!live()) el.currentTime = s; }, volume: (v) => { el.volume = v / 100; },
+      time: async () => (live() ? 0 : el.currentTime || 0), length: async () => (live() ? 0 : el.duration || 0),
+      destroy: () => { el.pause(); el.removeAttribute("src"); el.load(); stage.replaceChildren(); },
+    };
+  }
+  const kinds = { youtube, vimeo, soundcloud, spotify, embed, vk, twitch, frame: framed, page, stream, tiktok };
   // What this engine can decode: providers differ (YouTube uses VP9/Opus;
   // others may need H.264, AAC or MP3, which some builds lack).
   const codecs = (() => {
@@ -493,7 +609,9 @@ export function nativePlayerPage(nonce: string): string {
 <title>Katsodi player</title>
 <style nonce="${nonce}">
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  #stage, #stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #stage, #stage iframe, #stage video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #stage video { background: #000; object-fit: contain; }
+  #stage iframe.vertical { left: 50%; right: auto; width: auto; max-width: 100%; aspect-ratio: 9 / 16; transform: translateX(-50%); }
   #message { display: none; }
 </style>
 </head>
@@ -510,8 +628,13 @@ export function nativePlayerHeaders(nonce: string): Record<string, string> {
   return {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
+    // The site-wide headers (next.config.ts) skip this page, so it sends
+    // its own: the same frame, HSTS and sniffing rules, no device access.
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Content-Security-Policy": [
       "default-src 'none'",
       // YouTube's iframe_api pulls its widget script from s.ytimg.com.
@@ -521,8 +644,13 @@ export function nativePlayerHeaders(nonce: string): Record<string, string> {
       // one of the provider hosts.
       `script-src 'nonce-${nonce}' 'unsafe-eval' ${sdks} https://s.ytimg.com https://embed-cdn.spotifycdn.com`,
       `style-src 'nonce-${nonce}'`,
-      // VK's own player (video_ext.php), Twitch clips and the players without an API.
-      `frame-src ${sdks} https://vk.com https://vk.ru https://vkvideo.ru ${FRAME_ORIGINS.join(" ")}`,
+      // The providers' players, VK's own player (video_ext.php), Twitch
+      // clips, the players without an API and players found on public
+      // pages (kind "page", sandboxed): any https frame. This page holds no
+      // Katsodi data, so a frame here can reach nothing of ours.
+      "frame-src https:",
+      // Direct HLS streams (kind "stream"), played by the <video> element.
+      "media-src https:",
       "img-src data:",
       "base-uri 'none'",
       "form-action 'none'",

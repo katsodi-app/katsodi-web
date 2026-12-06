@@ -76,6 +76,7 @@ it("pins the validated address and sends no credentials or referrer", async () =
   expect(options.headers).toEqual({
     Accept: "text/html,application/xhtml+xml",
     "Accept-Encoding": "identity",
+    "User-Agent": "Katsodi-LinkCheck (https://katsodi.watch)",
   });
 });
 it("rejects mixed public/private DNS answers before opening a socket", async () => {

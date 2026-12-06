@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { messages } from "@/lib/i18n";
@@ -200,5 +201,15 @@ describe.skipIf(!existsSync("native-desktop"))(
           `${name} is stale: run npm run native:export`,
         ).toBe(content);
     }, 30000);
+    it("share one icon set with the website (Phosphor path data)", () => {
+      const result = spawnSync(process.execPath, ["scripts/phosphor-web.mjs", "--check"], {
+        encoding: "utf8",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      const android = spawnSync(process.execPath, ["native-android/tools/phosphor-vectors.mjs", "--check"], {
+        encoding: "utf8",
+      });
+      expect(android.status, android.stderr).toBe(0);
+    });
   },
 );

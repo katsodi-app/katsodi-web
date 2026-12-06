@@ -2,6 +2,7 @@ import { readOembedDetails, type MediaDetails } from "../media";
 import { inspectSource } from "../providers";
 import { spotifyTrackDetails } from "./spotify-embed";
 import { knownOembed } from "./oembed-providers";
+import { tiktokVideoPage } from "./tiktok-link";
 import { publicPlayerPage } from "./public-player-request";
 
 const cache = new Map<
@@ -28,7 +29,12 @@ export async function mediaDetails(url: string): Promise<MediaDetails | null> {
     );
     if (details) return details;
   }
-  const official = knownOembed(url);
+  // TikTok's oEmbed answers for its video page link only: a short share link
+  // or an embed link is read as that page first.
+  const tiktok = inspectSource(url)?.provider.id === "tiktok";
+  const official = knownOembed(
+    tiktok ? ((await tiktokVideoPage(url)) ?? url) : url,
+  );
   if (!official) return null;
   const key = official.request;
   const cached = cache.get(key);

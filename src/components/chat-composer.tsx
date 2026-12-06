@@ -23,6 +23,7 @@ import {
   type StickerId,
 } from "@/lib/chat-media";
 import { ChatSticker } from "./chat-sticker";
+import { KIcon } from "./icons/k-icon";
 import { ActionStatus } from "./account-forms";
 import { useWorkspace } from "./workspace-provider";
 
@@ -32,6 +33,8 @@ export function ChatComposer({
   onSent,
   demoEnabled = false,
   onDemo,
+  reply = null,
+  onCancelReply,
 }: {
   room: string;
   mediaEnabled: boolean;
@@ -39,6 +42,9 @@ export function ChatComposer({
   /** Link demos are available and none is running or waiting. */
   demoEnabled?: boolean;
   onDemo?: () => void;
+  /** The message a text reply answers (migration 3000). */
+  reply?: { id: string; name: string; preview: string } | null;
+  onCancelReply?: () => void;
 }) {
   const { t } = useWorkspace();
   const n = t.network;
@@ -131,6 +137,7 @@ export function ChatComposer({
         setFile(null);
         setFileError("");
         setPicker(false);
+        if (!file && !sticker) onCancelReply?.();
         onSent();
       }
       return response;
@@ -148,6 +155,25 @@ export function ChatComposer({
     >
       <input type="hidden" name="room" value={room} />
       {sticker && <input type="hidden" name="sticker" value={sticker} />}
+      {reply && !sticker && !file && (
+        <div className="chat-reply-preview">
+          <input type="hidden" name="reply" value={reply.id} />
+          <KIcon name="reply" size={15} />
+          <span>
+            <strong>{n.chatReplyingTo.replace("{name}", reply.name)}</strong>
+            <small>{reply.preview}</small>
+          </span>
+          <button
+            type="button"
+            className="chat-icon-button"
+            aria-label={n.chatReplyCancel}
+            title={n.chatReplyCancel}
+            onClick={() => onCancelReply?.()}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {(sticker || preview) && (
         <div className="chat-attachment-preview">
           {sticker ? (

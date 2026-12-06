@@ -3,7 +3,7 @@ title: "Room Player"
 type: feature
 status: implemented-awaiting-cloud-source-migration
 created: 2026-11-02
-updated: 2026-11-05
+updated: 2026-12-05
 tags: [katsodi/feature, katsodi/player]
 ---
 
@@ -76,3 +76,12 @@ No cloud migration was applied; publishable keys do not permit DDL. Before actua
 - [[docs/en/Features/Server Rooms]]
 - [[docs/en/Backend Setup]]
 - [[docs/en/Roadmap]]
+
+## TikTok (2026-12-05)
+
+- **Player:** the official `www.tiktok.com/player/v1/{id}` and its postMessage API on the origin `https://www.tiktok.com`: commands `play`, `pause`, `seekTo`, `mute`, `unMute`; events `onPlayerReady`, `onStateChange` (−1 init, 0 ended, 1 playing, 2 paused, 3 buffering), `onCurrentTime` (`{currentTime, duration}`, seconds), `onPlayerError`. Messages count only from its own iframe and that origin. Website: the `tiktok` adapter in `src/lib/player-adapters.ts`; apps: the player page's `tiktok` kind (`native-player-page.ts`), loaded by the desktop helper and the Android WebView.
+- **Shared timeline:** play, pause, seek and the end of the clip. TikTok sends no seek event: a jump in `onCurrentTime` of more than 1.5 seconds from the expected time counts as a seek (a loop back to the start does not).
+- **autoplay=1 is required:** without it TikTok's player answers no command and sends no event until someone clicks its cover (checked 2026-12-05 in Chrome). So the player starts by itself; that first start is paused at once and not published to the room unless the room has already asked to play. Browsers start autoplay muted; the room's play command unmutes (`unMute`). A refused autoplay (code 3002) is not an error.
+- **Errors:** other `onPlayerError` codes (1001 no video, 1002 embedding disabled, 2001/2005 server, 3001 playback) show a message of their own on the website. In the apps 1002 shows "The owner does not allow embedding"; the rest show "The player could not load this link". TikTok may limit embedding by domain and region.
+- **Vertical video:** 9:16 sits centred on the black 16:9 stage, never stretched (`.room-player-frame.is-vertical` in `brand.css`, class `vertical` on the apps' player page). On phones the stage is 3:4.
+- **Checked 2026-12-05:** from this machine TikTok's video CDN refuses (ORB, a 404 page) and the player answers `PLAYBACK_ERROR` 3001. The protocol (`onPlayerReady`, `onStateChange`, `onPlayerError`, the message shape) was confirmed in real Chrome; playback itself and sync in a region where TikTok serves the video are not verified yet.

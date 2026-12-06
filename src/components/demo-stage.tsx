@@ -38,9 +38,11 @@ import {
   beatDemo,
   decideDemo,
   pauseDemo,
+  requestDemo,
   setDemoAnnotations,
   stopDemo,
 } from "@/lib/server/room-actions";
+import { KIcon } from "./icons/k-icon";
 import { initialResult } from "@/lib/server/contracts";
 import { siteEmbeddingSchema } from "@/lib/server/site-embed-schema";
 import { canPresentDemo, type RoomDemo } from "@/lib/demo";
@@ -113,6 +115,7 @@ export function DemoStage({
   active,
   nameOf,
   onChanged,
+  initialUrl = "",
 }: {
   roomId: string;
   demo: RoomDemo | null;
@@ -123,6 +126,8 @@ export function DemoStage({
   active: boolean;
   nameOf: (id: string) => string;
   onChanged: () => void;
+  /** A link the room's player could not show, put into "Show a link". */
+  initialUrl?: string;
 }) {
   const { t } = useWorkspace();
   const n = t.network;
@@ -544,7 +549,7 @@ export function DemoStage({
             {n.demoTitle}
           </span>
         </header>
-        <div className="player-state" role="status">
+        <div className="player-state demo-idle" role="status">
           <MonitorPlay size={38} />
           <h2>{n.demoTitle}</h2>
           <p>{n.demoIdle}</p>
@@ -554,6 +559,60 @@ export function DemoStage({
             </p>
           )}
         </div>
+        {canPresent && (
+          // The apps' two ways to share, side by side: a link, or any window.
+          <div className="demo-start">
+            <form
+              className="demo-start-card"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const url = String(
+                  new FormData(event.currentTarget).get("url") || "",
+                ).trim();
+                if (url) void run(requestDemo, { url });
+              }}
+            >
+              <h3>
+                <KIcon name="link" size={17} />
+                {t.native.demoLinkTitle}
+              </h3>
+              <p>{n.demoNote}</p>
+              <label className="sr-only" htmlFor="demo-start-url">
+                {t.native.demoPlaceholder}
+              </label>
+              <input
+                key={initialUrl}
+                id="demo-start-url"
+                name="url"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={2048}
+                defaultValue={initialUrl}
+                placeholder={t.native.demoPlaceholder}
+              />
+              <button className="button button-primary button-small">
+                {t.native.demoLinkTitle}
+              </button>
+            </form>
+            <div className="demo-start-card">
+              <h3>
+                <KIcon name="monitor" size={17} />
+                {t.native.demoWindowTitle}
+              </h3>
+              <p>{t.native.demoWindowHint}</p>
+              <button
+                type="button"
+                className="button button-secondary button-small"
+                onClick={() => void run(requestDemo, { url: "", window: "1" })}
+              >
+                {t.native.demoWindowButton}
+              </button>
+            </div>
+            {result.status === "error" && <ActionStatus result={result} />}
+          </div>
+        )}
         <footer>
           <p>{n.demoNote}</p>
           <p className="demo-rights-warning" role="note">

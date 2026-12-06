@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { STREAM_PAGE_CSP } from "./src/lib/server/stream-player-page";
 
 /** The configured Supabase origin, or the hosted wildcard when unset. */
 function supabaseOrigins(): string[] {
@@ -50,7 +51,8 @@ function contentSecurityPolicy(): string {
     "media-src 'self' data: blob: https:",
     "font-src 'self' data:",
     `connect-src ${connect.join(" ")}`,
-    "frame-src https:",
+    // 'self': the stream page (/embed/stream), also on http localhost.
+    "frame-src 'self' https:",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -66,10 +68,21 @@ const config: NextConfig = {
   // A separate output folder lets a production audit build run while the dev
   // server keeps using .next (NEXT_DIST_DIR=.next-audit npm run build).
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // hls.js is read from node_modules by its route (the stream page's script).
+  outputFileTracingIncludes: {
+    "/embed/stream/hls.js": [
+      "./node_modules/hls.js/dist/hls.light.min.js",
+      "./node_modules/hls.js/package.json",
+    ],
+  },
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // Every path but the apps' provider-only player page
+        // (/api/native/v1/player), which sends its own headers: a policy
+        // with a fresh nonce per response cannot be a static value here, and
+        // a header set here would replace the route's.
+        source: "/:path((?!api/native/v1/player$).*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -87,6 +100,19 @@ const config: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(self), geolocation=()",
           },
+        ],
+      },
+      {
+        // The website's stream page (src/lib/server/stream-player-page.ts):
+        // listed after the site-wide block, so these values replace its
+        // CSP, frame and referrer rules here only. hls.js there fetches the
+        // stream from its own host; the room frames the page sandboxed
+        // without allow-same-origin, so nothing of Katsodi is reachable.
+        source: "/embed/stream/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: STREAM_PAGE_CSP },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
       {

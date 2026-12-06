@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { manifestPath } from "./stream-manifest";
 import {
   frameEmbed,
   inspectSource,
   streamingService,
+  tiktokShortLink,
+  tiktokVideoId,
   twitchEmbed,
   vkEmbed,
   vkVideoId,
@@ -37,7 +40,10 @@ export function syncableVideoId(url: string): string | null {
  * the app follows it, the website plays it per person). Twitch keeps the
  * timeline through its embed API, and Kick, Google Drive, Rutube and OK
  * through the <video> in their player (desktop app only; the
- * website plays those per person). Other providers keep independent playback.
+ * website plays those per person). TikTok's embed player has a postMessage
+ * API (play, pause, seekTo, state and time) and syncs everywhere; a short
+ * share link plays the player the server finds behind its redirect. Other
+ * providers keep independent playback.
  */
 export function syncSource(
   url: string,
@@ -50,17 +56,23 @@ export function syncSource(
   | "service"
   | "twitch"
   | "frame"
+  | "stream"
+  | "tiktok"
   | null {
   if (syncableVideoId(url)) return "youtube";
   const source = inspectSource(url);
   if (!source) return null;
   const parsed = new URL(source.url);
   if (vkVideoId(parsed) || vkEmbed(parsed)) return "vk";
+  if (tiktokVideoId(parsed) || tiktokShortLink(parsed)) return "tiktok";
   // A subscription service: each person plays it signed in to their own
   // account in the desktop app; the room keeps the timeline.
   if (streamingService(parsed)) return "service";
   if (twitchEmbed(parsed)) return "twitch";
   if (frameEmbed(parsed)) return "frame";
+  // A direct HLS link: the stream page (website) or the player page's
+  // <video> (apps) plays it once the server has read it as clear.
+  if (manifestPath(parsed) === "hls") return "stream";
   const host = parsed.hostname;
   if (
     host === "open.spotify.com" &&

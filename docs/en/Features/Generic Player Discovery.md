@@ -3,7 +3,7 @@ title: "Generic Player Discovery"
 type: feature
 status: implemented-bounded-public-html
 created: 2026-11-03
-updated: 2026-11-04
+updated: 2026-12-04
 tags: [katsodi/feature, katsodi/player]
 ---
 
@@ -34,6 +34,8 @@ Paste a viewing URL into a shared room. An existing adapter takes precedence; ot
 - **oEmbed, the sites' official embedding API.** A page's `<link rel="alternate" type="application/json+oembed">` is fetched first (JSON, up to 256 KiB, same DNS pinning and redirect checks). The iframe from a `video`/`rich` response outranks guessed iframes; its `html` is parsed as an inert AST, never rendered. That player page is still fetched and checked for framing restrictions. A broken endpoint falls back to normal page signals.
 - **Known oEmbed endpoints** for providers that do not declare oEmbed in their HTML (exact hosts, checked live on 2026-11-04): Dailymotion, Vimeo, SoundCloud and Rutube. For these, the iframe returned by the provider's own endpoint is used directly when it is on that provider's own player host (for example `player.vimeo.com`), because some official players refuse non-browser requests. Any other host is checked as usual. List: `src/lib/server/oembed-providers.ts`.
 - **Twitter/X player cards** (`twitter:player`) are declared embed candidates, like Open Graph video.
+- **Since 2026-12-04** ([[docs/en/Features/Media Scan]]): `<audio>` and JSON-LD AudioObject count as players; providers' official embeds are built from documented data attributes (Brightcove, Wistia, JW Player cloud, Mux, Cloudflare Stream, lite-youtube/lite-vimeo); ad, captcha, consent and tracker frames are never candidates; an immediate `<meta http-equiv="refresh">` is followed like a redirect; requests name themselves `Katsodi-LinkCheck (https://katsodi.watch)`; `resolvePlayer` reaches discovery through `scanSource`, which also reads direct HLS/DASH links.
+- **Since 2026-12-05**: found players also play in the apps (the player page's `page` kind, sandboxed, per person); a room's clear HLS stream plays on the website (hls.js in the isolated `/embed/stream` page) and in the apps on the shared timeline ([[docs/en/Features/Media Scan]]).
 
 ## Interface and states
 

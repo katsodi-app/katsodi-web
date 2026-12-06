@@ -11,11 +11,13 @@ import {
 } from "@/lib/playback";
 import {
   createAdapter,
+  tiktokFrameSrc,
   type AdapterEvent,
   type PlayerAdapter,
   type SyncKind,
 } from "@/lib/player-adapters";
 import { useWorkspace } from "./workspace-provider";
+import { STREAM_PAGE } from "@/lib/stream-page";
 
 /** Programmatic changes are ignored as user actions for this long. */
 const SUPPRESS_MS = 1200;
@@ -59,11 +61,27 @@ export function SyncedPlayer({
   const player = useRef<PlayerAdapter | null>(null);
   // YouTube needs this page's origin for its API channel, known only in the
   // browser; other providers use the validated embed URL as-is.
-  const [frameSrc, setFrameSrc] = useState(kind === "youtube" ? "" : src);
+  // A direct stream plays in Katsodi's isolated stream page, which gets the
+  // checked link by message.
+  const [frameSrc, setFrameSrc] = useState(
+    kind === "youtube"
+      ? ""
+      : kind === "stream"
+        ? STREAM_PAGE
+        : kind === "tiktok"
+          ? tiktokFrameSrc(src, canControl)
+          : src,
+  );
   useEffect(() => {
     if (kind !== "youtube") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- keep in sync with a new source.
-      setFrameSrc(src);
+      setFrameSrc(
+        kind === "stream"
+          ? STREAM_PAGE
+          : kind === "tiktok"
+            ? tiktokFrameSrc(src, canControl)
+            : src,
+      );
       return;
     }
     const url = new URL(src);
@@ -76,6 +94,11 @@ export function SyncedPlayer({
   const [ready, setReady] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The stream page could not play the stream (refused, unsupported, encrypted).
+  const [broken, setBroken] = useState(false);
+  const [live, setLive] = useState(false);
+  // TikTok's player reported it cannot play this video here (onPlayerError).
+  const [refused, setRefused] = useState(false);
   // Latest props for handlers registered once.
   const latest = useRef({
     playback,
@@ -134,7 +157,8 @@ export function SyncedPlayer({
     const current = await target.time();
     const expected = expectedPosition(state, performance.now() - at);
     const playing = target.playing();
-    const needsSeek = drifted(current, expected);
+    // A live stream has no shared position: play and pause only.
+    const needsSeek = !target.live?.() && drifted(current, expected);
     const needsState = (state.state === "playing") !== playing;
     if (!force && !needsSeek && !needsState) return;
     suppressUntil.current = Date.now() + SUPPRESS_MS;
@@ -152,6 +176,8 @@ export function SyncedPlayer({
     if (!frameSrc || !frame.current) return;
     let alive = true;
     const onEvent = (event: AdapterEvent) => {
+      if (event === "error" && kind === "stream") setBroken(true);
+      if (event === "error" && kind === "tiktok") setRefused(true);
       if (event === "play") setBlocked(false);
       if (!latest.current.canControl || Date.now() < suppressUntil.current)
         return;
@@ -163,22 +189,29 @@ export function SyncedPlayer({
       } else if (event === "seek")
         void publish(player.current?.playing() ? "playing" : "paused");
     };
-    createAdapter(kind, frame.current, onEvent)
+    createAdapter(kind, frame.current, onEvent, {
+      src,
+      controls: latest.current.canControl,
+    })
       .then((adapter) => {
         if (!alive) return adapter.destroy();
         player.current = adapter;
+        setLive(!!adapter.live?.());
         setReady(true);
       })
       .catch(() => {
-        if (alive) setFailed(true);
+        if (!alive) return;
+        if (kind === "stream") setBroken(true);
+        else setFailed(true);
       });
     return () => {
       alive = false;
       player.current?.destroy();
       player.current = null;
     };
-    // publish/follow read refs only; the adapter is created once per iframe.
-  }, [kind, frameSrc]);
+    // publish/follow read refs only; the adapter is created once per iframe
+    // (a stream also once per link, which the stream page receives by message).
+  }, [kind, frameSrc, src]);
 
   // Apply each new server state (another host's action, or the host's own
   // state from a previous visit).
@@ -199,7 +232,7 @@ export function SyncedPlayer({
         return;
       }
       const ref = published.current;
-      if (!target.playing() || !ref.playing) return;
+      if (!target.playing() || !ref.playing || target.live?.()) return;
       const expected = ref.position + (performance.now() - ref.at) / 1000;
       if (Math.abs((await target.time()) - expected) > DRIFT_TOLERANCE)
         void publish("playing");
@@ -209,18 +242,32 @@ export function SyncedPlayer({
 
   return (
     <>
-      <div className="room-player-frame synced-player">
-        {frameSrc && (
-          <iframe
-            ref={frame}
-            src={frameSrc}
-            title={p.frameTitle}
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            sandbox="allow-scripts allow-same-origin allow-presentation"
-          />
-        )}
+      <div
+        className={`room-player-frame synced-player${kind === "tiktok" ? " is-vertical" : ""}`}
+      >
+        {frameSrc &&
+          (kind === "stream" ? (
+            // Opaque origin: the stream page reaches nothing of Katsodi.
+            <iframe
+              ref={frame}
+              src={frameSrc}
+              title={p.streamFrameTitle}
+              allow="autoplay; fullscreen; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+              sandbox="allow-scripts"
+            />
+          ) : (
+            <iframe
+              ref={frame}
+              src={frameSrc}
+              title={p.frameTitle}
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              sandbox="allow-scripts allow-same-origin allow-presentation"
+            />
+          ))}
         {blocked && !canControl && (
           // Covers the paused player so the click is a gesture on this page,
           // which is what the browser's autoplay policy requires.
@@ -248,6 +295,17 @@ export function SyncedPlayer({
               : p.syncFollower
             : p.syncWaiting}
       </p>
+      {live && !broken && <p className="sync-status">{p.streamLive}</p>}
+      {refused && (
+        <p className="sync-error" role="alert">
+          {p.tiktokFailed}
+        </p>
+      )}
+      {broken && (
+        <p className="sync-error" role="alert">
+          {p.streamFailed}
+        </p>
+      )}
       {failed && (
         <p className="sync-error" role="alert">
           {p.syncFailed}

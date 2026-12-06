@@ -1,4 +1,291 @@
 export type Locale = "ru" | "en";
+/**
+ * "Add to room" link check (src/lib/media-support.ts), shared by the
+ * website (network) and the apps (native): one wording everywhere.
+ */
+const mediaCopy = {
+  ru: {
+    mediaChecking: "Проверяем ссылку…",
+    mediaStatusReady: "Официальный плеер {provider}",
+    mediaStatusLookup: "{provider}: плеер найдёт сервис при запуске",
+    mediaStatusCompanion:
+      "{provider} — сервис по подписке. Каждый смотрит в своём аккаунте в приложении Katsodi для компьютера, а комната держит общую паузу и перемотку.",
+    mediaStatusBlocked:
+      "{provider} не разрешает показывать свой плеер на других сайтах. Открой ссылку на сайте сервиса или покажи экран комнате.",
+    mediaStatusUnsupported:
+      "Это {provider}, но не ссылка на конкретное видео или трек. Вставь ссылку на само видео.",
+    mediaStatusUnverified:
+      "Для {provider} у Katsodi нет проверенного плеера. Сайт Katsodi попробует найти публичный плеер на странице, а если не выйдет — откроет ссылку отдельно.",
+    mediaStatusInvalid: "Нужна ссылка https:// на видео или трек.",
+    mediaStatusUnavailable:
+      "{provider} сейчас не отдаёт плеер для этой ссылки: видео может быть закрытым, удалённым или недоступным в регионе.",
+    mediaNetworkError: "Не удалось проверить ссылку. Проверь связь и повтори.",
+    mediaRetry: "Повторить",
+    mediaOpenSite: "Открыть на сайте",
+    mediaHere: "Здесь",
+    mediaClientWeb: "Сайт",
+    mediaClientDesktop: "Компьютер",
+    mediaClientAndroid: "Android",
+    mediaSupportSync: "Общий таймлайн",
+    mediaSupportPause: "Общая пауза",
+    mediaSupportOwn: "У каждого своё",
+    mediaSupportCompanion: "Свой аккаунт",
+    mediaSupportNone: "Открывается отдельно",
+    mediaLimitLive: "Прямой эфир: общая только пауза, перемотки нет.",
+    mediaLimitWebsite: "На сайте играет у каждого отдельно.",
+    mediaLimitEverywhere: "Играет у каждого отдельно, без общего таймлайна.",
+    mediaLimitFile: "Файл играет только на сайте, у каждого отдельно.",
+    mediaLimitVk:
+      "VK показывает видео на других сайтах только по обычной ссылке на видео или коду «Экспортировать».",
+    mediaTypeVideo: "Видео",
+    mediaTypeLive: "Эфир",
+    mediaTypeClip: "Клип",
+    mediaTypePlaylist: "Плейлист",
+    mediaTypeTrack: "Трек",
+    mediaTypeAlbum: "Альбом",
+    mediaTypeEpisode: "Выпуск",
+    mediaTypeFile: "Файл",
+    mediaTypeTitle: "Фильм или сериал",
+    mediaStatusStream:
+      "Прямая ссылка на поток HLS с {provider}. Он играет на сайте и в приложениях Katsodi на общем таймлайне.",
+    mediaStatusProtected:
+      "Защищённый поток с {provider}: его воспроизводит только плеер самого сайта.",
+    mediaStatusDiscovered: "Плеер найден на странице: {provider}",
+    mediaStatusSourcePage: "Страница {provider} со своим плеером",
+    mediaLimitStream: "Прямые ссылки DASH распознаются, но пока не воспроизводятся.",
+    mediaLimitEncrypted:
+      "Фрагменты зашифрованы (AES-128 / SAMPLE-AES). Katsodi не запрашивает ключи.",
+    mediaLimitDrm: "Защищено DRM. Katsodi не обходит защиту.",
+    mediaLimitBot:
+      "Сайт отвечает автоматическим проверкам защитой от ботов. Katsodi её не обходит.",
+    mediaLimitDenied: "Сайт отказал в доступе к странице.",
+    mediaLimitFrame: "Сайт запрещает показывать свой плеер внутри других сайтов.",
+    mediaLimitOriginal: "Показывается страница самого сайта — с её кнопками и рекламой.",
+    mediaLimitDiscovered:
+      "Найден автоматически, не проверенный адаптер: каждый смотрит сам, без общего таймлайна.",
+    mediaLimitNoPlayer:
+      "В HTML страницы нет плеера. Плееры, которые появляются только после скриптов или входа в аккаунт, не ищутся.",
+    mediaScanPage: "На странице",
+    mediaScanStream: "Поток",
+    mediaScanVideo: "Видео: {n}",
+    mediaScanAudio: "Аудио: {n}",
+    mediaScanCaptions: "Субтитры",
+    mediaScanAds: "Реклама",
+    mediaScanEmbeds: "Встроено: {list}",
+    mediaScanLive: "Прямой эфир",
+    mediaScanEvent: "Эфир с перемоткой",
+    mediaScanVod: "По запросу",
+    mediaScanRenditions: "Качеств: {n}",
+    mediaScanAudioOnly: "Только звук",
+    mediaScanClear: "Без шифрования",
+    mediaScanTracks: "Несколько звуковых дорожек",
+    mediaScanAdMarkers: "Рекламные метки",
+  },
+  en: {
+    mediaChecking: "Checking the link…",
+    mediaStatusReady: "Official {provider} player",
+    mediaStatusLookup: "{provider}: the service gives its player when it plays",
+    mediaStatusCompanion:
+      "{provider} is a subscription service. Everyone watches signed in to their own account in the Katsodi desktop app, and the room keeps pause and seeking together.",
+    mediaStatusBlocked:
+      "{provider} does not allow its player on other sites. Open the link on the service's site or share your screen with the room.",
+    mediaStatusUnsupported:
+      "This is {provider}, but not a link to a specific video or track. Paste the link to the video itself.",
+    mediaStatusUnverified:
+      "Katsodi has no verified player for {provider}. The Katsodi website will look for a public player on the page and otherwise open the link separately.",
+    mediaStatusInvalid: "Paste an https:// link to a video or track.",
+    mediaStatusUnavailable:
+      "{provider} gives no player for this link right now: the video may be private, removed or unavailable in your region.",
+    mediaNetworkError: "Could not check the link. Check your connection and try again.",
+    mediaRetry: "Try again",
+    mediaOpenSite: "Open on the site",
+    mediaHere: "Here",
+    mediaClientWeb: "Website",
+    mediaClientDesktop: "Desktop",
+    mediaClientAndroid: "Android",
+    mediaSupportSync: "Shared timeline",
+    mediaSupportPause: "Shared pause",
+    mediaSupportOwn: "Each on their own",
+    mediaSupportCompanion: "Own account",
+    mediaSupportNone: "Opens separately",
+    mediaLimitLive: "Live stream: pause is shared, there is no seeking.",
+    mediaLimitWebsite: "On the website it plays for each person separately.",
+    mediaLimitEverywhere: "Plays for each person separately, with no shared timeline.",
+    mediaLimitFile: "A file plays only on the website, for each person separately.",
+    mediaLimitVk:
+      "VK shows videos on other sites only from a plain video link or its Export code.",
+    mediaTypeVideo: "Video",
+    mediaTypeLive: "Live",
+    mediaTypeClip: "Clip",
+    mediaTypePlaylist: "Playlist",
+    mediaTypeTrack: "Track",
+    mediaTypeAlbum: "Album",
+    mediaTypeEpisode: "Episode",
+    mediaTypeFile: "File",
+    mediaTypeTitle: "Film or series",
+    mediaStatusStream:
+      "A direct HLS stream link from {provider}. It plays on the Katsodi website and in the apps on the shared timeline.",
+    mediaStatusProtected:
+      "A protected stream from {provider}: only the site's own player plays it.",
+    mediaStatusDiscovered: "Player found on the page: {provider}",
+    mediaStatusSourcePage: "The {provider} page with its own player",
+    mediaLimitStream: "Direct DASH links are recognised, not played yet.",
+    mediaLimitEncrypted:
+      "Segments are encrypted (AES-128 / SAMPLE-AES). Katsodi does not request keys.",
+    mediaLimitDrm: "Protected by DRM. Katsodi does not bypass it.",
+    mediaLimitBot:
+      "The site answers automated checks with bot protection. Katsodi does not bypass it.",
+    mediaLimitDenied: "The site refused access to the page.",
+    mediaLimitFrame: "The site does not allow its player inside other sites.",
+    mediaLimitOriginal: "The site's own page is shown, with its buttons and ads.",
+    mediaLimitDiscovered:
+      "Found automatically, not a reviewed adapter: everyone watches on their own, with no shared timeline.",
+    mediaLimitNoPlayer:
+      "The page's HTML has no player. Players that appear only after scripts run or after signing in are not searched.",
+    mediaScanPage: "On the page",
+    mediaScanStream: "Stream",
+    mediaScanVideo: "Video: {n}",
+    mediaScanAudio: "Audio: {n}",
+    mediaScanCaptions: "Subtitles",
+    mediaScanAds: "Ads",
+    mediaScanEmbeds: "Embedded: {list}",
+    mediaScanLive: "Live",
+    mediaScanEvent: "Live with rewind",
+    mediaScanVod: "On demand",
+    mediaScanRenditions: "Qualities: {n}",
+    mediaScanAudioOnly: "Audio only",
+    mediaScanClear: "Not encrypted",
+    mediaScanTracks: "Several audio tracks",
+    mediaScanAdMarkers: "Ad markers",
+  },
+} as const;
+/**
+ * The room's shared layout (Player · Services · Screen sharing · Shared
+ * browser · Search, the chat column): the website (network) and the apps
+ * (native) use these keys with one wording everywhere.
+ */
+const roomCopy = {
+  ru: {
+    stageSearch: "Поиск",
+    stageTabsLabel: "Что смотрим",
+    roomUnsupportedTitle: "Плеер комнаты не может это показать",
+    roomUnsupportedHint:
+      "Покажи страницу всем через показ экрана или открой её в общем браузере.",
+    roomUseScreen: "Показать экраном",
+    roomUseBrowser: "В общем браузере",
+    queueInfo: "О ссылке",
+    queueInfoHide: "Скрыть сведения",
+    searchTabTitle: "Поиск видео",
+    searchTabHint:
+      "Видео с YouTube и Rutube. Нажми на видео, и оно встанет в очередь комнаты.",
+    searchTabPlaceholder: "Название, канал или тема",
+    searchTabShort: "Введи хотя бы две буквы.",
+    searchTabEmpty: "Ничего не нашлось.",
+    searchTabFailed: "Поиск не ответил. Попробуй ещё раз.",
+    searchTabSignIn: "Поиск доступен после входа в аккаунт.",
+    searchTabAdd: "В очередь",
+    searchTabAdded: "В очереди",
+    searchTabLive: "Эфир",
+    searchTabMembersHint:
+      "Добавлять в очередь могут все участники; включает видео хозяин или модератор.",
+    browserHostAppOnly:
+      "Запустить общий браузер можно только в приложении Katsodi для Windows. Здесь его видно, когда хозяин запустит его, а управлять можно с его разрешения.",
+    browserHostPhoneNote:
+      "На телефоне общий браузер можно смотреть и, если хозяин дал доступ, нажимать в нём.",
+    browserEachTitle: "Открыть у каждого",
+    browserEachHint:
+      "Страница откроется отдельно на каждом устройстве: каждый листает её сам, без общего управления и синхронизации.",
+    browserEachButton: "Открыть у каждого",
+    browserEachPlaceholder: "Ссылка на сайт",
+    browserEachNow: "Сейчас у каждого открыта страница:",
+    browserEachOpen: "Открыть страницу",
+    browserEachClose: "Закрыть у всех",
+    browserEachHostOnly: "Открыть страницу у всех может хозяин или модератор.",
+    chatReply: "Ответить",
+    chatCopy: "Копировать текст",
+    chatCopied: "Текст скопирован",
+    chatReplyingTo: "Ответ для {name}",
+    chatReplyCancel: "Отменить ответ",
+    chatReplyGone: "Сообщение удалено",
+    chatPictureShort: "Картинка",
+    chatStickerShort: "Стикер",
+    chatActions: "Действия с сообщением",
+    chatResize: "Ширина чата",
+    membersHideBots: "Скрыть сообщения ботов",
+    membersBotsHidden: "Сообщения ботов скрыты",
+    membersShowBots: "Показать",
+    membersOpen: "Участники комнаты",
+    membersYou: "ты",
+    servicesWebPlayers: "Ссылка с этих сайтов играет у всех синхронно.",
+    servicesWebPlay: "Включить",
+    servicesWebQueue: "В очередь",
+    servicesWebSubs:
+      "Netflix, HBO Max, Prime Video, Disney+ и Crunchyroll смотрят вместе в приложении Katsodi для Windows: каждый входит в свой аккаунт, а Katsodi держит всех на одном моменте. На сайте эти сервисы не открываются.",
+    servicesWebSubsAndroid:
+      "На Android сервис открывается в его собственном приложении, без общей синхронизации.",
+    chatHideBotsHint: "Скрыть сообщения ботов в этом чате (только у тебя)",
+  },
+  en: {
+    stageSearch: "Search",
+    stageTabsLabel: "What we watch",
+    roomUnsupportedTitle: "The room's player can't show this",
+    roomUnsupportedHint:
+      "Show the page to everyone with screen sharing, or open it in the shared browser.",
+    roomUseScreen: "Share as screen",
+    roomUseBrowser: "In the shared browser",
+    queueInfo: "About this link",
+    queueInfoHide: "Hide details",
+    searchTabTitle: "Video search",
+    searchTabHint:
+      "Videos from YouTube and Rutube. Click a video to put it in the room's queue.",
+    searchTabPlaceholder: "Title, channel or topic",
+    searchTabShort: "Type at least two letters.",
+    searchTabEmpty: "Nothing found.",
+    searchTabFailed: "Search didn't answer. Try again.",
+    searchTabSignIn: "Sign in to search.",
+    searchTabAdd: "Add to queue",
+    searchTabAdded: "In the queue",
+    searchTabLive: "Live",
+    searchTabMembersHint:
+      "Every member can add to the queue; the host or a moderator starts the video.",
+    browserHostAppOnly:
+      "Only the Katsodi app for Windows can start the shared browser. You'll see it here when the host starts it, and you can control it if they allow you.",
+    browserHostPhoneNote:
+      "On a phone you can watch the shared browser and, if the host gives you access, tap in it.",
+    browserEachTitle: "Open on each device",
+    browserEachHint:
+      "The page opens separately on every device: each person scrolls it on their own, with no shared control or sync.",
+    browserEachButton: "Open on each device",
+    browserEachPlaceholder: "Link to a website",
+    browserEachNow: "Open on everyone's device now:",
+    browserEachOpen: "Open the page",
+    browserEachClose: "Close for everyone",
+    browserEachHostOnly: "The host or a moderator can open a page for everyone.",
+    chatReply: "Reply",
+    chatCopy: "Copy text",
+    chatCopied: "Text copied",
+    chatReplyingTo: "Replying to {name}",
+    chatReplyCancel: "Cancel reply",
+    chatReplyGone: "Message deleted",
+    chatPictureShort: "Picture",
+    chatStickerShort: "Sticker",
+    chatActions: "Message actions",
+    chatResize: "Chat width",
+    membersHideBots: "Hide bot messages",
+    membersBotsHidden: "Bot messages are hidden",
+    membersShowBots: "Show",
+    membersOpen: "Room members",
+    membersYou: "you",
+    servicesWebPlayers: "A link from these sites plays in step for everyone.",
+    servicesWebPlay: "Play",
+    servicesWebQueue: "Add to queue",
+    servicesWebSubs:
+      "Netflix, HBO Max, Prime Video, Disney+ and Crunchyroll are watched together in the Katsodi app for Windows: everyone signs in to their own account and Katsodi keeps you at the same moment. The website does not open these services.",
+    servicesWebSubsAndroid:
+      "On Android the service opens in its own app, without shared sync.",
+    chatHideBotsHint: "Hide bot messages in this chat (only for you)",
+  },
+} as const;
 export const messages = {
   ru: {
     landing: {
@@ -654,6 +941,13 @@ export const messages = {
       syncBlocked:
         "Браузер не дал запустить воспроизведение автоматически. Нажми, чтобы присоединиться ко всем.",
       syncFailed: "Не удалось передать действие остальным. Попробуй ещё раз.",
+      stream: "Прямой поток",
+      streamFrameTitle: "Плеер прямого потока",
+      streamLive: "Прямой эфир: общие только запуск и пауза.",
+      streamFailed:
+        "Поток не воспроизводится: сервер потока отказал, формат не поддерживается этим браузером или поток зашифрован. Открой источник отдельно.",
+      tiktokFailed:
+        "Плеер TikTok не воспроизводит это видео здесь: видео удалено или закрыто, автор запретил встраивание, или TikTok недоступен в твоём регионе. Открой источник отдельно.",
       openSource: "Открыть источник",
       retry: "Проверить снова",
       providerNotice:
@@ -816,6 +1110,8 @@ export const messages = {
         "Ссылки открываются в сервисе-источнике. Плеер и синхронизация ещё не подключены.",
     },
     network: {
+      ...mediaCopy.ru,
+      ...roomCopy.ru,
       roomSpace: "ТВОЯ КОМНАТА",
       settleIn: "УСТРАИВАЙСЯ ПОУДОБНЕЕ",
       stageTitle: "Хороший вечер.\nХорошая компания.",
@@ -1271,6 +1567,8 @@ export const messages = {
       restartNeeded: "Изменение вступит в силу после перезапуска Katsodi.",
     },
     native: {
+      ...mediaCopy.ru,
+      ...roomCopy.ru,
       navExplore: "Исследовать",
       navHome: "Главная",
       navRooms: "Общие комнаты",
@@ -1619,6 +1917,15 @@ export const messages = {
       homeOpenRooms: "Открыть комнаты",
       homeCreate: "Создать комнату",
       homeDrafts: "Мои черновики",
+      homeMorning: "Доброе утро",
+      homeAfternoon: "Добрый день",
+      homeEvening: "Добрый вечер",
+      homeNight: "Доброй ночи",
+      homeVideoRooms: "Смотрят вместе",
+      homeMusicRooms: "Слушают вместе",
+      homeMusicShelves: "Ваша музыка",
+      homeBrowseAll: "Обзор всех категорий",
+      homeCategoryRow: "Фандомы: %1",
       roomsDisplay: "Комнаты",
       roomsAccent: "вместе.",
       fandomsDisplay: "Свои",
@@ -2811,6 +3118,13 @@ export const messages = {
       syncBlocked:
         "Your browser blocked automatic playback. Tap to join everyone.",
       syncFailed: "Couldn't share that action with the room. Try again.",
+      stream: "Direct stream",
+      streamFrameTitle: "Direct stream player",
+      streamLive: "Live: only play and pause are shared.",
+      streamFailed:
+        "The stream does not play: its server refused it, this browser cannot play the format, or it is encrypted. Open the source separately.",
+      tiktokFailed:
+        "TikTok's player does not play this video here: it was removed or made private, its author does not allow embedding, or TikTok is unavailable in your region. Open the source separately.",
       openSource: "Open source",
       retry: "Check again",
       providerNotice:
@@ -2972,6 +3286,8 @@ export const messages = {
         "Links open on the original service. Playback and sync are not connected yet.",
     },
     network: {
+      ...mediaCopy.en,
+      ...roomCopy.en,
       roomSpace: "YOUR ROOM",
       settleIn: "MAKE YOURSELF AT HOME",
       stageTitle: "A good evening.\nEven better company.",
@@ -3428,6 +3744,8 @@ export const messages = {
       restartNeeded: "The change takes effect after you restart Katsodi.",
     },
     native: {
+      ...mediaCopy.en,
+      ...roomCopy.en,
       navExplore: "Explore",
       navHome: "Home",
       navRooms: "Shared rooms",
@@ -3776,6 +4094,15 @@ export const messages = {
       homeOpenRooms: "Open rooms",
       homeCreate: "Create a room",
       homeDrafts: "My drafts",
+      homeMorning: "Good morning",
+      homeAfternoon: "Good afternoon",
+      homeEvening: "Good evening",
+      homeNight: "Good night",
+      homeVideoRooms: "Watching together",
+      homeMusicRooms: "Listening together",
+      homeMusicShelves: "Your music",
+      homeBrowseAll: "Browse all",
+      homeCategoryRow: "Fandoms: %1",
       roomsDisplay: "Rooms",
       roomsAccent: "together.",
       fandomsDisplay: "Your",

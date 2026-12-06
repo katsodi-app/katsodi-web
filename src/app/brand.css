@@ -1480,14 +1480,16 @@
   text-decoration: none;
   color: inherit;
 }
-.room-player {
+.room-player,
+.browser-app-only {
   border: 1px solid var(--border);
   border-radius: 24px;
   background: var(--surface);
   overflow: hidden;
   box-shadow: 0 18px 60px var(--shadow);
 }
-.room-player > header {
+.room-player > header,
+.browser-app-only > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1495,13 +1497,15 @@
   padding: 18px 22px;
   border-bottom: 1px solid var(--border);
 }
-.room-player > header > span:first-child {
+.room-player > header > span:first-child,
+.browser-app-only > header > span:first-child {
   display: flex;
   align-items: center;
   gap: 9px;
   font-weight: 700;
 }
-.room-player > header svg {
+.room-player > header svg,
+.browser-app-only > header svg {
   color: var(--accent);
 }
 .room-player-frame {
@@ -1519,6 +1523,20 @@
   height: 100%;
   border: 0;
   display: block;
+}
+/* A vertical (9:16) player such as TikTok's: pillarboxed on the black
+   stage, never stretched; phones give it a taller stage. */
+.room-player-frame.is-vertical iframe {
+  inset: 0 auto 0 50%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 9/16;
+  transform: translateX(-50%);
+}
+@media (max-width: 640px) {
+  .room-player-frame.is-vertical {
+    aspect-ratio: 3/4;
+  }
 }
 /* Shared YouTube timeline: join overlay when autoplay is blocked. */
 .synced-player .sync-join-layer {

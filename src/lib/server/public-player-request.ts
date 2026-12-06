@@ -39,10 +39,27 @@ export function publicAddress(ip: string) {
     ? !reserved.check(ip, "ipv4")
     : family === 6 && globalV6.check(ip, "ipv6") && !reserved.check(ip, "ipv6");
 }
+/**
+ * Why a public document could not be read. `detail` refines it for the
+ * "add to room" preview: a bot challenge (the site refuses automated
+ * access; never bypassed), a missing page, or a different kind of document
+ * than asked for (`contentType` says which).
+ */
 export class PublicPageError extends Error {
-  constructor(readonly reason: "blocked" | "unavailable") {
+  constructor(
+    readonly reason: "blocked" | "unavailable",
+    readonly detail?: "challenge" | "notFound" | "type",
+    readonly contentType?: string,
+  ) {
     super(reason);
   }
+}
+/** Streaming manifests are served under many types; the body is sniffed. */
+const manifestTypes =
+  /^(?:application\/(?:vnd\.apple\.mpegurl|x-mpegurl|dash\+xml|octet-stream|xml)|audio\/(?:mpegurl|x-mpegurl)|video\/vnd\.mpeg\.dash\.mpd|binary\/octet-stream|text\/(?:plain|xml))(?:;|$)/i;
+/** A content type that names an HLS or DASH manifest. */
+export function isManifestType(contentType: string) {
+  return /mpegurl|dash\+xml|vnd\.mpeg\.dash/i.test(contentType);
 }
 export type PublicPage = { body: string; headers: Headers; url: string };
 
@@ -51,14 +68,25 @@ export async function publicPlayerPage(
   input: string,
   deadline: number,
   redirects = 0,
-  /** "json" is used only for oEmbed documents a page itself declares. */
-  format: "html" | "json" = "html",
+  /**
+   * "json" is used only for oEmbed documents a page itself declares;
+   * "manifest" only for an HLS/DASH manifest the user linked to directly
+   * (read as text and analysed; its segments and keys are never fetched).
+   */
+  format: "html" | "json" | "manifest" = "html",
 ): Promise<PublicPage> {
   const accepted =
     format === "json"
       ? /^(?:application\/json|application\/json\+oembed|text\/javascript)(?:;|$)/i
-      : /^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i;
-  const maxBytes = format === "json" ? 256 * 1024 : 2 * 1024 * 1024;
+      : format === "manifest"
+        ? manifestTypes
+        : /^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i;
+  const maxBytes =
+    format === "json"
+      ? 256 * 1024
+      : format === "manifest"
+        ? 512 * 1024
+        : 2 * 1024 * 1024;
   const safe = inspectSource(input);
   if (
     !safe ||
@@ -102,8 +130,12 @@ export async function publicPlayerPage(
             Accept:
               format === "json"
                 ? "application/json"
-                : "text/html,application/xhtml+xml",
+                : format === "manifest"
+                  ? "application/vnd.apple.mpegurl,application/dash+xml,*/*;q=0.5"
+                  : "text/html,application/xhtml+xml",
             "Accept-Encoding": "identity",
+            // An honest name, as the sites' bot policies ask (never a browser's).
+            "User-Agent": "Katsodi-LinkCheck (https://katsodi.watch)",
           },
           maxHeaderSize: 32768,
         },
@@ -135,10 +167,19 @@ export async function publicPlayerPage(
             ![null, "identity"].includes(headers.get("content-encoding"))
           ) {
             response.destroy();
+            const type = headers.get("content-type") || "";
             reject(
-              new PublicPageError(
-                [401, 403].includes(status) ? "blocked" : "unavailable",
-              ),
+              status === 200 && !accepted.test(type)
+                ? new PublicPageError("unavailable", "type", type.slice(0, 100))
+                : new PublicPageError(
+                    [401, 403, 429].includes(status) ? "blocked" : "unavailable",
+                    // A site's bot challenge (Cloudflare marks it) is a refusal.
+                    headers.get("cf-mitigated") === "challenge"
+                      ? "challenge"
+                      : status === 404 || status === 410
+                        ? "notFound"
+                        : undefined,
+                  ),
             );
             return;
           }

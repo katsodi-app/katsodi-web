@@ -376,6 +376,18 @@ export async function sendMessage(
   const id = uuid.safeParse(form.get("room")),
     body = messageSchema.safeParse(form.get("body"));
   if (!id.success || !body.success) return { status: "error", code: "invalid" };
+  // A reply (migration 3000) names the message it answers; the database
+  // checks that it belongs to the same room.
+  const replyField = form.get("reply");
+  if (replyField !== null && replyField !== "") {
+    const reply = uuid.safeParse(replyField);
+    if (!reply.success) return { status: "error", code: "invalid" };
+    return mutate("send_room_reply", {
+      p_room: id.data,
+      p_body: body.data,
+      p_reply: reply.data,
+    });
+  }
   return mutate("send_room_message", { p_room: id.data, p_body: body.data });
 }
 export async function sendSticker(

@@ -16,6 +16,7 @@ import { SyncedPlayer } from "./synced-player";
 import { syncSource, type PlaybackState } from "@/lib/playback";
 import { ExternalMedia, hostLabel } from "./external-media";
 import { adapterKind } from "@/lib/player-adapters";
+import { StreamPlayer } from "./stream-player";
 /** Shared-timeline inputs from a server room; absent in local drafts. */
 export type PlayerSync = {
   /** The room's stored source string, compared exactly by the server. */
@@ -86,15 +87,20 @@ export function RoomPlayer({
       controller.abort();
     };
   }, [url, roomId, retry]);
-  // Sync only when the room's source and the resolved official player agree
-  // on the same provider (YouTube, Vimeo or SoundCloud).
+  // Sync only when the room's source and the resolved player agree on the
+  // same provider (YouTube, Vimeo, SoundCloud, VK) or on a direct stream
+  // the server read as clear.
   const kind =
-    resolution.kind === "iframe" ? adapterKind(resolution.src) : null;
+    resolution.kind === "iframe"
+      ? adapterKind(resolution.src)
+      : resolution.kind === "stream"
+        ? ("stream" as const)
+        : null;
   const synced =
     !!sync &&
     !!roomId &&
     !!kind &&
-    resolution.kind === "iframe" &&
+    (resolution.kind === "iframe" || resolution.kind === "stream") &&
     sync.playback !== undefined &&
     syncSource(sync.roomUrl) === kind;
   return (
@@ -108,11 +114,13 @@ export function RoomPlayer({
           {resolution.kind === "iframe" &&
           resolution.presentation === "source-page"
             ? p.originalPage
-            : resolution.kind === "iframe" || resolution.kind === "video"
+            : resolution.kind === "stream"
+              ? p.stream
+              : resolution.kind === "iframe" || resolution.kind === "video"
               ? p.embedded
-              : resolution.kind === "discover"
-                ? p.discovery
-                : p.notAvailable}
+                : resolution.kind === "discover"
+                  ? p.discovery
+                  : p.notAvailable}
         </span>
       </header>
       {details && (
@@ -143,7 +151,8 @@ export function RoomPlayer({
           </div>
         </div>
       )}
-      {synced ? (
+      {synced &&
+      (resolution.kind === "iframe" || resolution.kind === "stream") ? (
         <ExternalMedia provider={hostLabel(resolution.src)}>
           <SyncedPlayer
             key={`${resolution.src}:${sync.canControl}`}
@@ -159,7 +168,9 @@ export function RoomPlayer({
         </ExternalMedia>
       ) : resolution.kind === "iframe" ? (
         <ExternalMedia provider={hostLabel(resolution.src)}>
-          <div className="room-player-frame">
+          <div
+            className={`room-player-frame${kind === "tiktok" ? " is-vertical" : ""}`}
+          >
             <iframe
               key={`${resolution.src}:${retry}`}
               src={resolution.src}
@@ -177,6 +188,12 @@ export function RoomPlayer({
               }
             />
           </div>
+        </ExternalMedia>
+      ) : resolution.kind === "stream" ? (
+        // Without the room's timeline (it could not be read): each person
+        // plays the stream on their own.
+        <ExternalMedia provider={resolution.provider}>
+          <StreamPlayer src={resolution.src} />
         </ExternalMedia>
       ) : resolution.kind === "video" ? (
         <div className="room-player-frame">

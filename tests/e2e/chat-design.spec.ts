@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { captureAll, skipCapture } from "./capture";
 import { build } from "esbuild";
+import { detectMedia } from "../../src/lib/media-support";
 import type { RoomSnapshot } from "../../src/lib/server/network-data";
 import type { PlayerResolution } from "../../src/lib/player";
 const roomId = "20000000-0000-4000-8000-000000000001";
@@ -18,6 +19,9 @@ let presencePings: string[] = [];
 let browserActions: string[] = [];
 // Queue actions the fixture's fake server handled during this test.
 let queueActions: string[] = [];
+/** "Add to room" previews asked for, and whether the next one fails (network). */
+let mediaPreviews: string[] = [];
+let mediaPreviewFails = false;
 // "Now playing" details the fixture's media endpoint returns in this test.
 let mediaFixture: unknown = null;
 // Room website actions, and the embedding verdict the fake server returns.
@@ -37,6 +41,8 @@ test.beforeEach(() => {
   playbackPosts = [];
   mediaFixture = null;
   queueActions = [];
+  mediaPreviews = [];
+  mediaPreviewFails = false;
   browserActions = [];
   presencePings = [];
 });
@@ -190,6 +196,15 @@ test.beforeAll(async ({ request }) => {
                   `export async function ${name}(prev, form) { form.set('_action','${name}'); const r=await fetch('/test-chat-action',{method:'POST',body:form}); return r.json(); }`,
               )
               .join("\n"),
+          }));
+          // The "add to room" preview: the shared registry answers in the test.
+          builder.onResolve(
+            { filter: /^@\/lib\/server\/media-actions$/ },
+            (args) => ({ path: args.path, namespace: "test-media" }),
+          );
+          builder.onLoad({ filter: /.*/, namespace: "test-media" }, () => ({
+            contents:
+              "export async function previewMedia(roomId, url) { const r=await fetch('/test-media-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({roomId,url})}); if(!r.ok) throw new Error('network'); return r.json(); }",
           }));
           // No Next router context in the isolated harness (profile media,
           // friends and other pages call router.refresh()).
@@ -359,6 +374,54 @@ async function openFixture(
       ),
     }),
   );
+  await page.route("**/test-media-preview", async (route) => {
+    const { url } = route.request().postDataJSON() as { url: string };
+    mediaPreviews.push(url);
+    if (mediaPreviewFails) return route.abort("internetdisconnected");
+    const media = detectMedia(url);
+    const details =
+      media.provider === "youtube"
+        ? { title: "Shared video", author: "Katsodi", thumbnail: null, provider: "YouTube", duration: null }
+        : null;
+    // A direct stream: the server's scan finds it encrypted (see media-scan).
+    if (media.status === "stream")
+      return route.fulfill({
+        json: {
+          ok: true,
+          media: {
+            ...media,
+            status: "protected",
+            mediaType: "video",
+            limitations: ["encrypted"],
+            details: null,
+            scan: {
+              source: "stream",
+              players: [],
+              video: 0,
+              audio: 0,
+              formats: ["hls"],
+              captions: false,
+              embeds: [],
+              ads: false,
+              refusal: null,
+              stream: {
+                format: "hls",
+                timing: "vod",
+                protection: "sample-aes",
+                drmSystems: [],
+                renditions: 4,
+                audioOnly: false,
+                maxHeight: 1080,
+                codecs: [],
+                features: ["subtitles"],
+                durationSeconds: 634,
+              },
+            },
+          },
+        },
+      });
+    return route.fulfill({ json: { ok: true, media: { ...media, details, scan: null } } });
+  });
   await page.route("**/test-chat-action", async (route) => {
     const form = await new Response(
       new Uint8Array(route.request().postDataBuffer() || []),
@@ -753,7 +816,7 @@ test("voice lounge uses actual call state, explicit microphone controls, deafen 
   await lounge
     .getByRole("button", { name: "Войти в голос", exact: true })
     .click();
-  await expect(lounge.getByText("На связи", { exact: true })).toBeVisible();
+  await expect(lounge.locator(".voice-state")).toContainText("На связи");
   await expect(lounge.locator("audio")).toHaveCount(1);
   const microphone = lounge.getByRole("button", {
     name: "Включить микрофон",
@@ -812,7 +875,7 @@ test("voice lounge uses actual call state, explicit microphone controls, deafen 
   });
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await expect(
-    lounge.getByRole("heading", { name: "Voice lounge" }),
+    page.getByRole("region", { name: "Voice lounge" }),
   ).toBeVisible();
   await lounge.getByRole("button", { name: "Leave call", exact: true }).click();
   await expect(lounge.locator("audio")).toHaveCount(0);
@@ -1049,12 +1112,12 @@ test("a transient refresh failure keeps the conversation and the voice call", as
   await expect(
     page.getByRole("status").filter({ hasText: "Связь с комнатой прервалась" }),
   ).toBeVisible();
-  // Switching to chat hides the voice panel but must not end the call.
+  // Voice is a strip above the chat: the conversation and the call stay.
   await page.getByRole("tab", { name: /Чат/ }).click();
   await expect(
     page.getByText("Чай готов. Можно начинать!", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".voice-lounge")).toBeHidden();
+  await expect(page.locator(".room-voice-strip .voice-lounge")).toBeVisible();
   await expect(page.locator(".voice-audio audio")).toHaveCount(1);
   await page.unroute(roomApi, outage);
   await expect(
@@ -1157,10 +1220,19 @@ test("missing media migration disables attachments and keeps text composer", asy
     ),
   ).toBeVisible();
 });
-// The voice lounge lives in the room sidebar's Voice tab (kept mounted).
+// Voice is a strip under the sidebar's tabs (as in the apps), always shown
+// in an open room; there is no Voice tab to open any more.
+// The queue sits in the player pane under the player (no sidebar tab);
+// the Services tab has a link field of its own.
+const queueRegion = (page: Page) =>
+  page.getByRole("region", { name: /^(Очередь|Queue)$/ });
+async function openQueue(page: Page) {
+  await expect(
+    page.getByRole("region", { name: /^(Очередь|Queue)$/ }),
+  ).toBeVisible();
+}
 async function openVoiceTab(page: Page) {
-  await page.getByRole("tab", { name: /Голос|Voice/ }).click();
-  await expect(page.locator(".voice-lounge")).toBeVisible();
+  await expect(page.locator(".room-voice-strip .voice-lounge")).toBeVisible();
 }
 type FakePlayer = {
   user(state: number, at?: number): void;
@@ -1405,6 +1477,143 @@ test("a SoundCloud member follows the room timeline through the Widget API", asy
   expect(playbackPosts).toEqual([]);
 });
 
+// Stand-in for TikTok's embed player (developers.tiktok.com/doc/embed-player):
+// the same postMessage protocol, messages and state codes, posted to the
+// parent with "*" as TikTok's player does, plus test helpers. With
+// autoplay=1 it starts by itself, like the real player.
+const fakeTikTokPlayer = `<!doctype html><html><body style="background:#000">TikTok player<script>
+const s = window.__tt = { calls: [], t: 0, t0: 0, paused: true };
+const post = (type, value) => parent.postMessage({ type, value, "x-tiktok-player": true }, "*");
+const now = () => (s.paused ? s.t : s.t + (performance.now() - s.t0) / 1000);
+const tick = () => post("onCurrentTime", { currentTime: now(), duration: 300 });
+const start = () => { if (!s.paused) return; s.t = now(); s.paused = false; s.t0 = performance.now(); post("onStateChange", 1); };
+setTimeout(() => {
+  post("onPlayerReady");
+  if (new URLSearchParams(location.search).get("autoplay") === "1") setTimeout(start, 150);
+}, 100);
+setInterval(tick, 500);
+addEventListener("message", (e) => {
+  const d = e.data;
+  if (!d || d["x-tiktok-player"] !== true) return;
+  s.calls.push([d.type, d.value]);
+  if (d.type === "play") start();
+  else if (d.type === "pause" && !s.paused) { s.t = now(); s.paused = true; post("onStateChange", 2); }
+  else if (d.type === "seekTo") { s.t = d.value; s.t0 = performance.now(); tick(); }
+});
+window.userPlay = (at) => { s.t = at; s.paused = false; s.t0 = performance.now(); post("onStateChange", 1); tick(); };
+window.userSeek = (at) => { s.t = at; s.t0 = performance.now(); tick(); };
+window.refuse = () => post("onPlayerError", { errorCode: 3001, errorType: "PLAYBACK_ERROR" });
+</script></body></html>`;
+const tiktokVideo = "6718335390845095173";
+const tiktokPlayer = `https://www.tiktok.com/player/v1/${tiktokVideo}?rel=0`;
+const tiktokFrame = (page: Page) =>
+  page.frame({ url: /^https:\/\/www\.tiktok\.com\/player\/v1\// });
+const tiktokCalls = async (page: Page) =>
+  ((await tiktokFrame(page)?.evaluate(
+    () => (Reflect.get(window, "__tt") as { calls: [string, unknown][] }).calls,
+  )) ?? []) as [string, unknown][];
+async function tiktokRoom(page: Page, role: "owner" | "member") {
+  await page.route("https://www.tiktok.com/player/v1/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: fakeTikTokPlayer }),
+  );
+  const room = seed();
+  room.room.format = "video";
+  room.room.url = `https://www.tiktok.com/@scout2015/video/${tiktokVideo}`;
+  room.members[0].role = role;
+  return room;
+}
+test("a TikTok host keeps the room in step through TikTok's embed player API", async ({
+  page,
+}) => {
+  const room = await tiktokRoom(page, "owner");
+  room.playback = null;
+  await openFixture(page, true, room, {
+    kind: "iframe",
+    src: tiktokPlayer,
+    provider: "TikTok",
+    sync: false,
+  });
+  // TikTok's player, started so that its API answers, pillarboxed 9:16.
+  const frame = page.locator(".room-player-frame.is-vertical iframe");
+  await expect(frame).toHaveAttribute(
+    "src",
+    `${tiktokPlayer}&autoplay=1&controls=1&music_info=0&description=0`,
+  );
+  const box = (await frame.boundingBox())!;
+  const stage = (await page
+    .locator(".room-player-frame.is-vertical")
+    .boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(9 / 16, 1);
+  expect(box.x + box.width / 2).toBeCloseTo(stage.x + stage.width / 2, 0);
+  await expect(
+    page.getByText("Ты управляешь просмотром", { exact: false }),
+  ).toBeVisible();
+  // Autoplay's own start is undone and never reaches the room.
+  await expect
+    .poll(async () => (await tiktokCalls(page)).map(([type]) => type))
+    .toContain("pause");
+  await page.waitForTimeout(800);
+  expect(playbackPosts).toEqual([]);
+  // The host plays at 8 s with TikTok's own controls: published.
+  await tiktokFrame(page)!.evaluate(() =>
+    (Reflect.get(window, "userPlay") as (at: number) => void)(8),
+  );
+  await expect
+    .poll(() => playbackPosts.at(-1)?.position ?? 0)
+    .toBeGreaterThan(7.5);
+  expect(playbackPosts.at(-1)).toMatchObject({
+    state: "playing",
+    source_url: room.room.url,
+  });
+  // TikTok reports no seek event: a jump in its reported time is one.
+  const before = playbackPosts.length;
+  await page.waitForTimeout(300);
+  await tiktokFrame(page)!.evaluate(() =>
+    (Reflect.get(window, "userSeek") as (at: number) => void)(140),
+  );
+  await expect.poll(() => playbackPosts.length).toBeGreaterThan(before);
+  expect(playbackPosts.at(-1)!.position).toBeGreaterThan(139);
+});
+test("a TikTok member follows the room timeline and sees TikTok's refusal", async ({
+  page,
+}) => {
+  const room = await tiktokRoom(page, "member");
+  room.playback = {
+    state: "playing",
+    position: 20,
+    updated_at: new Date().toISOString(),
+    source_url: room.room.url!,
+  };
+  await openFixture(page, true, room, {
+    kind: "iframe",
+    src: tiktokPlayer,
+    provider: "TikTok",
+    sync: false,
+  });
+  // Members get no TikTok controls.
+  await expect(page.locator(".room-player-frame iframe")).toHaveAttribute(
+    "src",
+    /controls=0/,
+  );
+  await expect
+    .poll(async () => (await tiktokCalls(page)).map(([type]) => type))
+    .toEqual(expect.arrayContaining(["seekTo", "unMute", "play"]));
+  const seek = (await tiktokCalls(page)).find(([type]) => type === "seekTo")!;
+  // TikTok's seekTo takes seconds.
+  expect(seek[1]).toBeGreaterThanOrEqual(20);
+  expect(seek[1]).toBeLessThan(30);
+  await expect(page.locator(".sync-status")).toContainText(
+    "Воспроизведение идёт синхронно",
+  );
+  expect(playbackPosts).toEqual([]);
+  await tiktokFrame(page)!.evaluate(() =>
+    (Reflect.get(window, "refuse") as () => void)(),
+  );
+  await expect(page.getByRole("alert")).toContainText(
+    "Плеер TikTok не воспроизводит это видео здесь",
+  );
+});
+
 test("the player shows provider details as text with a no-referrer cover", async ({
   page,
 }, info) => {
@@ -1455,17 +1664,62 @@ test("members queue links; the host plays the next one, which becomes the source
   room.members[0].role = "moderator";
   room.queue = [];
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   await expect(page.getByText("Очередь пуста", { exact: false })).toBeVisible();
-  const input = page.getByLabel("Ссылка на видео или трек");
+  const input = queueRegion(page).getByLabel("Ссылка на видео или трек");
+  const add = page.getByRole("button", { name: "Добавить" });
+  // The link is checked as it is typed: provider, player and what is shared where.
+  await input.fill("https://youtu.be/dQw4w9WgXcQ");
+  const preview = page.locator(".media-preview");
+  await expect(preview).toContainText("Shared video");
+  await expect(preview).toContainText("Официальный плеер YouTube");
+  const here = preview.locator(".media-preview-clients li[data-here]");
+  await expect(here).toContainText("Сайт");
+  await expect(here).toContainText("Общий таймлайн");
+  await expect(add).toBeEnabled();
+  await page
+    .locator(".room-side")
+    .screenshot({ path: `.local/room-queue-preview-${info.project.name}.png` });
+  // Blocked: no player is invented, the next step is the site itself.
+  await input.fill("https://www.dailymotion.com/video/x8abcd");
+  await expect(preview).toContainText("не разрешает показывать свой плеер");
+  await expect(preview.getByRole("link", { name: "Открыть на сайте" })).toHaveAttribute(
+    "href",
+    "https://www.dailymotion.com/video/x8abcd",
+  );
+  await expect(add).toBeDisabled();
+  // Invalid: answered locally, nothing is sent.
+  const asked = mediaPreviews.length;
+  await input.fill("javascript:alert(1)");
+  await expect(preview).toContainText("Нужна ссылка https://");
+  await expect(add).toBeDisabled();
+  expect(mediaPreviews.length).toBe(asked);
+  // A stream is described from its manifest and never offered for the queue.
+  await input.fill("https://cdn.example-media.net/v/master.m3u8");
+  await expect(preview).toContainText("Защищённый поток с cdn.example-media.net");
+  const facts = preview.locator(".media-preview-scan li");
+  await expect(facts).toContainText(["HLS", "По запросу", "10:34", "Качеств: 4", "1080p", "Субтитры", "SAMPLE-AES"]);
+  await expect(preview).toContainText("Katsodi не запрашивает ключи");
+  await expect(preview.getByRole("link", { name: "Открыть на сайте" })).toHaveCount(0);
+  await expect(add).toBeDisabled();
+  await page
+    .locator(".room-side")
+    .screenshot({ path: `.local/room-queue-scan-${info.project.name}.png` });
+  // A failed check offers a retry and does not block adding.
+  mediaPreviewFails = true;
   await input.fill("https://vimeo.com/76979871");
-  await page.getByRole("button", { name: "Добавить" }).click();
+  await expect(preview).toContainText("Не удалось проверить ссылку");
+  await expect(add).toBeEnabled();
+  mediaPreviewFails = false;
+  await preview.getByRole("button", { name: "Повторить" }).click();
+  await expect(preview).toContainText("Vimeo");
+  await expect(preview).toContainText("Компьютер");
+  await add.click();
   await expect(page.locator(".queue-row")).toHaveCount(1);
   await expect(page.locator(".queue-row")).toContainText("Vimeo");
   await expect(page.locator(".queue-row")).toContainText("vimeo.com/76979871");
   // React resets the form after a successful action.
   await expect(input).toHaveValue("");
-  await expect(page.getByRole("tab", { name: /Очередь/ })).toContainText("1");
   await page
     .locator(".room-side")
     .screenshot({ path: `.local/room-queue-${info.project.name}.png` });
@@ -1482,7 +1736,7 @@ test("music rooms: members import playlists and switch tracks; hosts mix", async
   room.members[0].role = "member";
   room.queue = [];
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   await expect(
     page.getByText("Музыкальная комната", { exact: false }),
   ).toBeVisible();
@@ -1524,7 +1778,7 @@ test("a created music room explains a failed import in both locales and keeps th
   await expect(page.getByRole("alert")).toContainText(
     "The room was created, but its tracks could not be added",
   );
-  await page.getByRole("tab", { name: /Queue/ }).click();
+  await openQueue(page);
   await expect(
     page.getByRole("button", { name: "Import", exact: true }),
   ).toBeEnabled();
@@ -1542,7 +1796,7 @@ test("music rooms display all 300 queued tracks and can play the last one", asyn
     created_at: new Date(Date.UTC(2026, 10, 8, 0, 0, index)).toISOString(),
   }));
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   await expect(page.locator(".queue-row")).toHaveCount(300);
   await page
     .locator(".queue-row")
@@ -1564,7 +1818,7 @@ test("music room hosts can mix everyone's tracks", async ({ page }) => {
     created_at: new Date().toISOString(),
   }));
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   await page.getByRole("button", { name: "Смешать плейлисты" }).click();
   await expect.poll(() => queueActions).toContain("mix");
 });
@@ -1575,12 +1829,12 @@ test("video rooms suggest a music room for playlists and tracks", async ({
   room.members[0].role = "moderator";
   room.queue = [];
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   await expect(
     page.getByLabel("Ссылка на плейлист или трек", { exact: false }),
   ).toHaveCount(0);
   const link = "https://open.spotify.com/playlist/" + "q".repeat(22);
-  await page.getByLabel("Ссылка на видео или трек").fill(link);
+  await queueRegion(page).getByLabel("Ссылка на видео или трек").fill(link);
   await page.getByRole("button", { name: "Добавить" }).click();
   const prompt = page.getByRole("alertdialog", {
     name: "Похоже на музыку или плейлист",
@@ -1597,7 +1851,7 @@ test("video rooms suggest a music room for playlists and tracks", async ({
   await expect(page.locator(".queue-row")).toHaveCount(1);
   expect(queueActions).toEqual(["add"]);
   // An ordinary video link goes straight in.
-  await page
+  await queueRegion(page)
     .getByLabel("Ссылка на видео или трек")
     .fill("https://vimeo.com/76979871");
   await page.getByRole("button", { name: "Добавить" }).click();
@@ -1621,7 +1875,7 @@ test("a member can remove only links they added", async ({ page }) => {
     },
   ];
   await openFixture(page, true, room);
-  await page.getByRole("tab", { name: /Очередь/ }).click();
+  await openQueue(page);
   const rows = page.locator(".queue-row");
   await expect(rows).toHaveCount(2);
   await expect(
@@ -1866,7 +2120,9 @@ test("phones without screen capture cannot launch a demo and are told why", asyn
     "title",
     /С телефона демо пока не запустить/,
   );
-  await page.getByRole("button", { name: "Демо", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Показ экрана", exact: true })
+    .click();
   await expect(
     page
       .getByRole("note")
@@ -2158,12 +2414,12 @@ test("a host shows an embeddable website to the room and closes it", async ({
   room.members[0].role = "moderator";
   room.site = null;
   await openFixture(page, true, room);
-  await page.getByRole("button", { name: "Сайт", exact: true }).click();
+  await page.getByRole("button", { name: "Браузер", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Сайт для всех" }),
+    page.getByRole("heading", { name: "Открыть у каждого" }),
   ).toBeVisible();
   await page.getByLabel("Сайт для всей комнаты").fill("https://example.org/");
-  await page.getByRole("button", { name: "Показать всем" }).click();
+  await page.getByRole("button", { name: "Открыть у каждого" }).click();
   await expect.poll(() => siteActions).toEqual(["site:https://example.org/"]);
   const frame = page.locator(".room-website iframe");
   await expect(frame).toHaveAttribute("src", "https://example.org/");
@@ -2199,7 +2455,7 @@ test("a site that refuses embedding goes to the shared browser instead", async (
   room.browser = null;
   siteCheck = "blocked";
   await openFixture(page, true, room);
-  await page.getByRole("button", { name: "Сайт", exact: true }).click();
+  await page.getByRole("button", { name: "Браузер", exact: true }).click();
   await expect(
     page.getByText("Сайт запрещает показывать себя внутри других сайтов."),
   ).toBeVisible();
@@ -2221,7 +2477,7 @@ test("members see the room website without host controls", async ({ page }) => {
   };
   siteCheck = "unchecked";
   await openFixture(page, true, room);
-  await page.getByRole("button", { name: "Сайт", exact: true }).click();
+  await page.getByRole("button", { name: "Браузер", exact: true }).click();
   // Unconfirmed sites are never embedded; members get a new-tab link only.
   await expect(
     page.getByText("Не удалось подтвердить, что сайт разрешает встраивание"),
@@ -2344,10 +2600,19 @@ test.describe("before a choice about embedded media", () => {
     });
   });
 });
-test("without Hyperbeam the room shows no stage switch", async ({ page }) => {
+test("without Hyperbeam the Browser tab explains where it runs", async ({
+  page,
+}) => {
   await openFixture(page);
   await expect(page.locator(".room-player")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Браузер" })).toHaveCount(0);
+  // The tab stays (as in the apps) and says honestly what works here.
+  await page.getByRole("button", { name: "Браузер", exact: true }).click();
+  await expect(
+    page.getByText("Запустить общий браузер можно только в приложении", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".fake-hyperbeam")).toHaveCount(0);
 });
 test("an open room sends one presence heartbeat for XP, and none from a closed room", async ({
   page,
@@ -2377,12 +2642,19 @@ test("the room workspace passes automated WCAG 2.1 AA checks", async ({
         .include(".room-workspace")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze()
-    ).violations.map((v) => ({ id: v.id, target: v.nodes[0]?.target }));
+    ).violations.map((v) => ({
+      id: v.id,
+      target: v.nodes[0]?.target,
+      // Why it failed (colours, sizes) shows up in the failure diff.
+      summary: v.nodes[0]?.failureSummary,
+    }));
   expect(await scan()).toEqual([]);
-  for (const tab of [/Люди/, /Голос/, /Очередь/]) {
-    await page.getByRole("tab", { name: tab }).click();
-    expect(await scan(), String(tab)).toEqual([]);
+  for (const mode of ["Сервисы", "Браузер", "Поиск"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    expect(await scan(), mode).toEqual([]);
   }
+  await page.getByRole("tab", { name: /Люди/ }).click();
+  expect(await scan(), "people").toEqual([]);
 });
 
 // Redesign before/after screenshots of the room (Task 1); skipped unless
@@ -2444,8 +2716,10 @@ test("uploaded avatars, inaccessible fallback and full-room fullscreen retain vo
     .getByRole("button", { name: "Выйти из полного экрана", exact: true })
     .click();
   await openVoiceTab(page);
+  // Faces of the room's people sit on the people button and in its list.
+  await page.getByRole("tab", { name: /Люди/ }).click();
   await expect(
-    page.locator(`.voice-avatar img[src*="${friend}"]`),
+    page.locator(`.room-side .member-row img[src*="${friend}"]`),
   ).toBeVisible();
   await page.screenshot({
     path: `.local/ux-audit/shared-voice-${info.project.name}.png`,
@@ -2460,7 +2734,7 @@ test("uploaded avatars, inaccessible fallback and full-room fullscreen retain vo
   });
 });
 
-test("three participants keep readable identities, separate actions and centered voice cards", async ({
+test("three participants keep readable identities, separate actions and an aligned voice strip", async ({
   page,
 }, info) => {
   const snapshot = seed();
@@ -2512,26 +2786,9 @@ test("three participants keep readable identities, separate actions and centered
     await page.locator(".room-side").screenshot({
       path: `.local/ux-audit/people-fixed-${width}-${info.project.name}.png`,
     });
-    await page.getByRole("tab", { name: /Voice/ }).click();
-    await expect(page.locator(".voice-person")).toHaveCount(3);
-    const centered = await page.locator(".voice-people").evaluate((roster) => {
-      const bounds = roster.getBoundingClientRect();
-      const cards = Array.from(roster.children).map((card) =>
-        card.getBoundingClientRect(),
-      );
-      return cards.every((card) => {
-        const row = cards.filter((other) => Math.abs(other.top - card.top) < 2);
-        return (
-          Math.abs(
-            (Math.min(...row.map((r) => r.left)) +
-              Math.max(...row.map((r) => r.right))) /
-              2 -
-              (bounds.left + bounds.right) / 2,
-          ) < 2
-        );
-      });
-    });
-    expect(centered).toBe(true);
+    // Voice is the strip above the chat (no roster tab any more).
+    await page.getByRole("tab", { name: /Chat/ }).click();
+    await expect(page.locator(".room-voice-strip .voice-lounge")).toBeVisible();
     const controlsAligned = await page
       .locator(".voice-controls")
       .evaluate((controls) => {
@@ -2595,10 +2852,10 @@ test("fullscreen shared stages and voice adapt to the available screen", async (
       .getByRole("button", { name: "Full screen", exact: true })
       .click();
     await expect(page.locator(".room-fullscreen")).toHaveClass(/is-fullscreen/);
-    await page.getByRole("tab", { name: /Voice/ }).click();
+    await expect(page.locator(".room-voice-strip .voice-lounge")).toBeVisible();
     for (const [mode, selector] of [
-      ["Website", ".room-website"],
-      ["Demo", ".room-demo"],
+      ["Browser", ".room-website"],
+      ["Screen sharing", ".room-demo"],
       ["Player", ".room-player:not(.room-website):not(.room-demo)"],
     ] as const) {
       await page.getByRole("button", { name: mode, exact: true }).click();
@@ -2609,25 +2866,25 @@ test("fullscreen shared stages and voice adapt to the available screen", async (
         .evaluate((root) => {
           const main = root.querySelector(".room-main")!;
           const stage = main.querySelector(".stage-pane:not([hidden])")!;
-          const panel = root.querySelector(".room-panel-voice")!;
-          const lounge = panel.querySelector(".voice-lounge")!;
+          const side = root.querySelector(".room-side")!;
+          const composer = side.querySelector(".chat-composer, .room-join");
           const bounds = main.getBoundingClientRect();
           const content = stage.getBoundingClientRect();
-          const side = panel.getBoundingClientRect();
-          const voice = lounge.getBoundingClientRect();
+          const sideBox = side.getBoundingClientRect();
           return {
             overflow: root.scrollWidth > root.clientWidth,
             stageGap:
               bounds.bottom -
               parseFloat(getComputedStyle(main).paddingBottom) -
               content.bottom,
-            voiceGap: side.bottom - voice.bottom,
+            // The chat reaches the bottom of the sidebar (composer last).
+            chatInside: !composer || composer.getBoundingClientRect().bottom <= sideBox.bottom + 1,
           };
         });
       expect(geometry.overflow).toBe(false);
       if (width > 1000 && height >= 720) {
         expect(Math.abs(geometry.stageGap)).toBeLessThan(3);
-        expect(Math.abs(geometry.voiceGap)).toBeLessThan(3);
+        expect(geometry.chatInside).toBe(true);
       }
       await page.screenshot({
         path: `.local/ux-audit/fullscreen-adapt-${mode}-${width}-${height}-${info.project.name}.png`,
@@ -2657,13 +2914,16 @@ test("fullscreen browser fills its stage and website iframe survives exit", asyn
   await page.getByRole("button", { name: "Full screen", exact: true }).click();
   await expect(page.locator(".room-fullscreen")).toHaveClass(/is-fullscreen/);
   await page.getByRole("button", { name: "Browser", exact: true }).click();
-  expect(
-    (await page.locator(".shared-browser").boundingBox())!.height,
-  ).toBeGreaterThan(700);
-  await page.getByRole("button", { name: "Website", exact: true }).click();
+  // Idle, the start card takes the tab; "Open on each device" stays compact.
+  const idle = (await page.locator(".shared-browser").boundingBox())!.height;
+  expect(idle).toBeGreaterThan(450);
+  expect(idle).toBeGreaterThan(
+    (await page.locator(".room-website").boundingBox())!.height,
+  );
+  // The room website lives in the same Browser tab ("Open on each device").
   await page.locator("#room-site-url").fill("https://example.org/");
   await page
-    .getByRole("button", { name: "Show everyone", exact: true })
+    .getByRole("button", { name: "Open on each device", exact: true })
     .click();
   const frame = page.locator(".room-website iframe");
   await expect(frame).toBeVisible();
@@ -2958,9 +3218,10 @@ test("room panels resize, move, minimize and expand without restarting the demo"
   await expect
     .poll(() => page.evaluate(() => Reflect.get(window, "__published")))
     .toEqual(["screen_share"]);
-  expect(
-    await page.locator(".stage-switch button").first().innerText(),
-  ).toContain("Демо");
+  // A running demo opens on the Screen sharing tab.
+  await expect(
+    page.locator(".stage-switch button[aria-pressed=true]"),
+  ).toContainText("Показ экрана");
   for (const fullscreen of [false, true]) {
     if (fullscreen)
       await page
@@ -3204,7 +3465,7 @@ test.describe("zoomed demo viewport", () => {
   });
 });
 
-test("music rooms keep Demo first, show platform guidance and omit Website", async ({
+test("music rooms offer Player and Screen sharing, platform guidance and no Browser", async ({
   page,
 }) => {
   const room = seed();
@@ -3215,9 +3476,12 @@ test("music rooms keep Demo first, show platform guidance and omit Website", asy
   room.browser = null;
   await openFixture(page, true, room);
   const switcher = page.locator(".stage-switch");
-  await expect(switcher.locator("button").first()).toHaveText("Демо");
+  await expect(switcher.locator("button")).toHaveText([
+    "Плеер",
+    "Показ экрана",
+  ]);
   await expect(
-    switcher.getByRole("button", { name: "Сайт", exact: true }),
+    switcher.getByRole("button", { name: "Браузер", exact: true }),
   ).toHaveCount(0);
   await expect(page.locator(".music-room-guide")).toContainText("SoundCloud");
   await expect(page.locator(".music-room-guide")).toContainText("Spotify");

@@ -22,6 +22,7 @@ Version 0.4, 2026-11-02: branded design for all known screens — [[docs/en/Page
 - [[docs/en/Verification]]
 
 ## Features
+- [[docs/en/Features/Unified Room]] — one room on the website, Windows and Android: tabs, search, replies, people and voice.
 - [[docs/en/Features/Room Studio]] — adjustable panes, demo expansion with chat and tools on the opposite edge.
 - [[docs/en/Features/Platform UX]]
 - [[docs/en/Features/Music Player]]
@@ -33,6 +34,8 @@ Version 0.4, 2026-11-02: branded design for all known screens — [[docs/en/Page
 - [[docs/en/Features/Room Player]]
 - [[docs/en/Features/Shared Playback]]
 - [[docs/en/Features/Room Queue]]
+- [[docs/en/Features/Media Link Check]]
+- [[docs/en/Features/Media Scan]]
 - [[docs/en/Features/Shared Browser]]
 - [[docs/en/Features/Room Website]]
 - [[docs/en/Features/Link Demo]]

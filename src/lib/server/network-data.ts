@@ -37,6 +37,8 @@ const messageRecord = z.object({
   sticker_id: z.string().nullable().optional(),
   image_width: z.number().nullable().optional(),
   image_height: z.number().nullable().optional(),
+  /** The message this one answers (migration 3000); absent before it, null when none or deleted. */
+  reply_to: z.string().nullable().optional(),
 });
 const profileRecord = z.object({
   id: z.string(),
