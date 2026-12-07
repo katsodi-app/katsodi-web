@@ -6,6 +6,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   timeout: 60000,
+  // On CI each failure is also an annotation, readable without a sign-in.
+  reporter: process.env.CI ? [["dot"], ["github"]] : "list",
   // Dev route compilation can exceed the default 5-second assertion budget.
   expect: { timeout: 15000 },
   use: {
