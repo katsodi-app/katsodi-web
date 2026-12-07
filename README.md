@@ -36,6 +36,9 @@
     <td align="center" width="50%"><img src="./.github/assets/fandoms.webp" alt="Katsodi Fandoms" /><br/><sub><b>Fandoms</b></sub></td>
     <td align="center" width="50%"><img src="./.github/assets/music.webp" alt="Katsodi Music" /><br/><sub><b>Music</b></sub></td>
   </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="./.github/assets/search.webp" alt="Katsodi quick search for блич" width="50%" /><br/><sub><b>Quick search (Ctrl K)</b></sub></td>
+  </tr>
 </table>
 </div>
 
