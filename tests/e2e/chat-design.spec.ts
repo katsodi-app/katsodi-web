@@ -30,6 +30,8 @@ let siteActions: string[] = [];
 let demoActions: string[] = [];
 // Occupancy pings (Task 3.1) the room sent during this test.
 let occupancyPings = 0;
+// One room at a time (migration 3100): "true" on open, "false" on close.
+let presenceMarks: string[] = [];
 let demoEmbedding: "allowed" | "blocked" = "allowed";
 let siteCheck: "allowed" | "blocked" | "unchecked" = "allowed";
 test.beforeEach(() => {
@@ -38,6 +40,7 @@ test.beforeEach(() => {
   demoActions = [];
   demoEmbedding = "allowed";
   occupancyPings = 0;
+  presenceMarks = [];
   playbackPosts = [];
   mediaFixture = null;
   queueActions = [];
@@ -157,6 +160,7 @@ test.beforeAll(async ({ request }) => {
               "updateRoomSource",
               "updateRoomSite",
               "pingRoomOccupancy",
+              "setRoomPresence",
               "setDemoAnnotations",
               "requestDemo",
               "decideDemo",
@@ -444,6 +448,10 @@ async function openFixture(
     }
     if (action === "pingRoomOccupancy") {
       occupancyPings++;
+      return route.fulfill({ json: { status: "success", code: "saved" } });
+    }
+    if (action === "setRoomPresence") {
+      presenceMarks.push(String(form.get("present")));
       return route.fulfill({ json: { status: "success", code: "saved" } });
     }
     if (action === "pingRoomPresence") {
@@ -2012,6 +2020,8 @@ test("the open room keeps pinging occupancy even in a background tab", async ({
   await page.clock.install();
   await openFixture(page, true, seed());
   await expect.poll(() => occupancyPings).toBeGreaterThanOrEqual(1);
+  // Opening the room takes the person out of any other room's list.
+  expect(presenceMarks).toContain("true");
   const before = occupancyPings;
   // A hidden tab still counts as being in the room.
   await page.evaluate(() => {

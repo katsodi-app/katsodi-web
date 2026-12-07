@@ -22,6 +22,7 @@ import {
   revokeInvite,
   playFromQueue,
   pingRoomOccupancy,
+  setRoomPresence,
 } from "@/lib/server/room-actions";
 import {
   initialResult,
@@ -727,6 +728,20 @@ export function SharedRoom({
     ping();
     const timer = window.setInterval(ping, 30000);
     return () => window.clearInterval(timer);
+  }, [presenceActive, initial.room.id]);
+  // One room at a time (migration 3100): opening the room takes the
+  // person out of any other room's list; closing the page takes them out
+  // of this one (a closed tab drops out after 2 minutes without pings).
+  useEffect(() => {
+    if (!presenceActive) return;
+    const send = (present: boolean) => {
+      const form = new FormData();
+      form.set("room", initial.room.id);
+      form.set("present", present ? "true" : "false");
+      void setRoomPresence(initialResult, form).catch(() => {});
+    };
+    send(true);
+    return () => send(false);
   }, [presenceActive, initial.room.id]);
   // Host's player ended: start the next queued link (once per 5 seconds).
   const lastAdvance = useRef(0);

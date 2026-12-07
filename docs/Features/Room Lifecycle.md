@@ -3,7 +3,7 @@ title: "Жизненный цикл комнаты"
 type: feature
 status: implemented-awaiting-cloud-migration
 created: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-07
 tags: [katsodi/feature, katsodi/rooms]
 ---
 
@@ -31,6 +31,7 @@ tags: [katsodi/feature, katsodi/rooms]
 - **Неактивна** = `last_occupied_at` старше 10 минут → ставится `inactive_at`; снимается следующим сигналом.
 - **Удалена** = `last_occupied_at` старше 30 минут. Оба таймера считают непрерывное отсутствие, потому что любое присутствие обновляет `last_occupied_at`.
 - После применения миграции 2000 существующие комнаты начинают отсчёт с этого момента.
+- **Один человек — одна комната** (миграция 3100, решение владельца 2026-12-07). Список людей показывает только тех, кто в комнате сейчас: отметку `room_members.present_at` ставят вход в комнату и её открытие (`room_enter`), освежает сигнал занятости, снимают закрытие страницы (`room_leave_presence`), выход и исключение; без сигнала 2 минуты человек пропадает из списка. Вход в другую комнату сразу снимает отметку во всех прочих, а сигнал старой вкладки не забирает её назад, пока новая комната жива. Членство остаётся: чат, голос, роли и доступ к закрытой комнате не теряются. Владелец, ушедший в чужую комнату, пропадает из списка своей, но комната остаётся и удаляется по обычным правилам. Счётчики «сейчас в комнате» считаются по той же отметке.
 
 ## Интерфейс и состояния
 
@@ -41,6 +42,7 @@ tags: [katsodi/feature, katsodi/rooms]
 - Миграция `20261106002000_room_lifecycle.sql`: `rooms.last_occupied_at`, `rooms.inactive_at`, `room_occupancy_ping`, `run_room_lifecycle` (только service role), очередь `room_storage_cleanup`.
 - `src/lib/server/room-lifecycle.ts` (запускает шаг в базе, удаляет `chat-images/<room>/…`), `POST /api/internal/rooms-lifecycle` (Bearer `ROOMS_LIFECYCLE_SECRET`, а если его нет — `VOICE_WORKER_SECRET`).
 - Сигнал: `pingRoomOccupancy` в `src/lib/server/room-actions.ts`, отправляется из `SharedRoom` в `src/components/network-rooms.tsx`. Локально `npm run voice:worker` тоже вызывает этот адрес.
+- Присутствие: миграция `20261207003100_room_presence_one_room.sql` (`present_at`, триггер на `room_members`, `room_enter`, `room_leave_presence`, новые `room_occupancy_ping` и `public_room_live`); `setRoomPresence` в `room-actions.ts`; `presentMembers` в `src/lib/server/network-data.ts` отдаёт в снимке комнаты только присутствующих (зритель всегда в списке); для приложений `POST /api/native/v1/rooms/{id}/presence` `{present}`, его зовёт `RoomController` в [[docs/Features/Native Desktop Client]]. Android и iOS пока только шлют сигнал занятости: сервер ставит отметку по нему, а уход засчитывается через 2 минуты.
 
 ## Данные и доступ
 
@@ -55,6 +57,7 @@ tags: [katsodi/feature, katsodi/rooms]
 - 9 и 11 минут, возвращение снимает неактивность, сигналы посторонних игнорируются, удаление каскадом с очисткой картинок и отзывом голоса, доступ только планировщику (SQL-тесты).
 - Обработчик удаляет вложенные файлы картинок, сохраняет очередь при ошибках Storage; адрес отклоняет вызов без секрета или с неверным (unit).
 - Страница комнаты шлёт сигналы и в фоновой вкладке; каталог показывает обратный отсчёт (e2e).
+- Присутствие: переход в другую комнату, старая вкладка, закрытие страницы, выход, владелец в чужой комнате, счётчики и фильтр снимка (`tests/unit/presence-database.test.ts`).
 
 ## Ограничения и следующие шаги
 

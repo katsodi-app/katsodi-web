@@ -48,6 +48,26 @@ export async function pingRoomOccupancy(
     : { status: "success", code: "saved" };
 }
 /**
+ * One room at a time (migration 3100): `present` true puts the caller in
+ * this room and out of every other; false takes them out of it. Before the
+ * migration both are no-ops that succeed.
+ */
+export async function setRoomPresence(
+  _prev: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  const id = uuid.safeParse(form.get("room"));
+  if (!id.success) return { status: "error", code: "invalid" };
+  const { client, user } = await currentAccount();
+  if (!client || !user) return { status: "error", code: "auth" };
+  const name =
+    form.get("present") === "false" ? "room_leave_presence" : "room_enter";
+  const { error } = await client.rpc(name, { p_room: id.data });
+  return error && error.code !== "PGRST202"
+    ? { status: "error", code: "failed" }
+    : { status: "success", code: "saved" };
+}
+/**
  * Posts a link to the chat and asks to demo it. A host's own request starts
  * at once; a member's waits for an owner/moderator (migration 1800).
  */

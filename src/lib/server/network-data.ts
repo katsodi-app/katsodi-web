@@ -28,6 +28,30 @@ const memberRecord = z.object({
   role: z.enum(["owner", "moderator", "member"]),
   status: z.string(),
 });
+/** A membership row; `present_at` exists from migration 3100. */
+const membershipRow = memberRecord.extend({
+  present_at: z.string().nullable().optional(),
+});
+/** Pings come every ~30 s; after this long without one a person is gone. */
+export const PRESENCE_WINDOW_MS = 2 * 60 * 1000;
+/**
+ * Who is in the room now (migration 3100: one room per person): the viewer,
+ * and members whose presence mark is fresh. Without the column everyone
+ * counts, as before.
+ */
+export function presentMembers<T extends { user_id: string; present_at?: string | null }>(
+  rows: T[],
+  viewer: string,
+  now = Date.now(),
+): T[] {
+  return rows.filter(
+    (m) =>
+      m.user_id === viewer ||
+      m.present_at === undefined ||
+      (m.present_at !== null &&
+        now - Date.parse(m.present_at) < PRESENCE_WINDOW_MS),
+  );
+}
 const messageRecord = z.object({
   id: z.string(),
   sender_id: z.string(),
@@ -286,12 +310,16 @@ export async function roomSnapshot(
   if (!userId) return outside;
   const membership = await client
     .from("room_members")
-    .select("user_id,role,status")
+    .select("*")
     .eq("room_id", id)
     .eq("status", "active");
   if (membership.error) throw new Error("membership_unavailable");
-  const members = z.array(memberRecord).parse(membership.data);
-  if (!members.some((m) => m.user_id === userId)) return outside;
+  // Everyone with access (names for the chat), and those in the room now.
+  const memberships = z.array(membershipRow).parse(membership.data);
+  if (!memberships.some((m) => m.user_id === userId)) return outside;
+  const members = z
+    .array(memberRecord)
+    .parse(presentMembers(memberships, userId));
   const [chat, profilesResult, playback, queue, browser, site, demo, bots] =
     await Promise.all([
       roomMessages(client, id, after),
@@ -300,7 +328,7 @@ export async function roomSnapshot(
         .select("*")
         .in(
           "id",
-          members.map((m) => m.user_id),
+          memberships.map((m) => m.user_id),
         ),
       roomPlayback(client, id, room.data.url),
       roomQueue(client, id, room.data.format),
@@ -313,7 +341,7 @@ export async function roomSnapshot(
   // Bots who wrote in the chat window (guests may have left since): their
   // profiles too, so every message has a name and its bot mark. Only bot
   // profiles are readable this way (RLS); others simply do not come back.
-  const known = new Set(members.map((m) => m.user_id));
+  const known = new Set(memberships.map((m) => m.user_id));
   const authors = [
     ...new Set(chat.messages.map((m) => m.sender_id).filter((s) => !known.has(s))),
   ].slice(0, 50);

@@ -43,6 +43,7 @@ test.beforeAll(async ({ request }) => {
               "updateRoomSource",
               "updateRoomSite",
               "pingRoomOccupancy",
+              "setRoomPresence",
               "setDemoAnnotations",
               "requestDemo",
               "decideDemo",
