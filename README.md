@@ -69,8 +69,8 @@ The website is also the server for the native apps: they call its versioned `/ap
 | --- | --- | --- |
 | Web | this repository | [katsodi.watch](https://katsodi.watch) |
 | Windows | [katsodi-app/katsodi-desktop](https://github.com/katsodi-app/katsodi-desktop) | [Katsodi-Setup.exe](https://github.com/katsodi-app/katsodi-desktop/releases/latest) |
-| Linux | [katsodi-app/katsodi-linux](https://github.com/katsodi-app/katsodi-linux) | [AppImage](https://github.com/katsodi-app/katsodi-linux/releases/latest) |
-| Android | [katsodi-app/katsodi-mobile-android](https://github.com/katsodi-app/katsodi-mobile-android) | [Katsodi.apk](https://github.com/katsodi-app/katsodi-mobile-android/releases/latest) |
+| Linux | [katsodi-app/katsodi-linux](https://github.com/katsodi-app/katsodi-linux) | [AppImage](https://github.com/katsodi-app/katsodi-linux/releases/latest) (beta) |
+| Android | [katsodi-app/katsodi-mobile-android](https://github.com/katsodi-app/katsodi-mobile-android) | [Katsodi.apk](https://github.com/katsodi-app/katsodi-mobile-android/releases/latest) (beta) |
 
 There is no iOS version yet.
 

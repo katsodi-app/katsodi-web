@@ -386,6 +386,24 @@
   color: rgba(255, 255, 255, 0.56);
   font-size: 12px;
 }
+/* Linux and Android are betas: a tag on the button and a line under the row. */
+.ov-beta {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(198, 243, 107, 0.18);
+  color: #c6f36b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ov-downloads-beta {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 12px;
+  text-align: center;
+}
 .ov-scroll {
   position: absolute;
   left: 50%;
@@ -570,8 +588,12 @@
 
 /* ---- Poster line ------------------------------------------------------- */
 .ov-poster {
+  /* Its own page-coloured layer, so the line never reads against the hero's
+     photo, which reaches past the hero's edge before being clipped. */
+  position: relative;
   padding: 64px 0 8px;
   overflow: hidden;
+  background: var(--background);
 }
 .ov-marquee {
   display: flex;

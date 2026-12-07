@@ -173,18 +173,22 @@ export function OverviewScreen() {
             </a>
           </div>
           {/* The other apps: the latest releases of katsodi-linux (AppImage)
-              and katsodi-mobile-android (APK). No iOS build is published. */}
+              and katsodi-mobile-android (APK), both still betas. No iOS build
+              is published. */}
           <div className="ov-downloads" data-reveal>
             <span className="ov-downloads-label">{l.heroDownloads}</span>
             <a href={appDownloads.linux} className="ov-download" rel="noopener">
               <Download size={14} />
               {l.heroLinux}
+              <span className="ov-beta">{l.heroBeta}</span>
             </a>
             <a href={appDownloads.android} className="ov-download" rel="noopener">
               <Download size={14} />
               {l.heroAndroid}
+              <span className="ov-beta">{l.heroBeta}</span>
             </a>
             <span className="ov-downloads-note">{l.heroIosNote}</span>
+            <p className="ov-downloads-beta">{l.heroBetaNote}</p>
           </div>
         </div>
         <div className="ov-glass-stage" data-tilt aria-hidden="true">
