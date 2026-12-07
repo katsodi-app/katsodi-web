@@ -83,8 +83,20 @@ export const about: LegalDoc = {
           <a href={publicLinks.github} target="_blank" rel="noopener noreferrer">
             GitHub
           </a>{" "}
-          under the MIT license: you can see how it works, suggest ideas and
-          improvements, or run your own copy. Images, music and fandom data
+          under the MIT license: the website, the{" "}
+          <a href={publicLinks.githubDesktop} target="_blank" rel="noopener noreferrer">
+            Windows app
+          </a>
+          , the{" "}
+          <a href={publicLinks.githubLinux} target="_blank" rel="noopener noreferrer">
+            Linux version
+          </a>{" "}
+          and the{" "}
+          <a href={publicLinks.githubAndroid} target="_blank" rel="noopener noreferrer">
+            Android app
+          </a>
+          , each in its own repository. You can see how it works, suggest ideas
+          and improvements, or run your own copy. There is no iOS version yet. Images, music and fandom data
           from other sources are not covered by that license; their sources are
           listed on the <Link href="/credits">image credits</Link> page.
         </p>

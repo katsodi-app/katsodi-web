@@ -10,7 +10,7 @@
 | Server logic | `src/lib/server/**` | Called by routes and server actions |
 | Native API | `src/app/api/native/v1/**`, `src/lib/server/native-*.ts`, `native-api/**` | Bearer token from desktop app |
 | Database | `supabase/migrations/**` | RLS, `security definer` functions, storage policies |
-| Native desktop | `native-desktop/src/**`, `native-desktop/qml/**` | Server responses, links, room content from other people |
+| Native desktop | `desktop/src/**`, `desktop/qml/**` | Server responses, links, room content from other people |
 | Electron desktop | `desktop/src/**` | Remote content in a privileged shell |
 | Scripts / bot | `scripts/**`, `discord-bot/**` (untracked) | Secrets, outbound fetches |
 | Supply chain | `package.json`, lockfiles, `.github/workflows/**` | Dependencies, CI tokens |

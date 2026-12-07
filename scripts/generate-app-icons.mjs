@@ -22,14 +22,12 @@ const padded = async (size, scale) => {
 };
 
 await mkdir("public/icons", { recursive: true });
-await mkdir("desktop/assets", { recursive: true });
 await writeFile("public/icons/icon-192.png", await render(192));
 await writeFile("public/icons/icon-512.png", await render(512));
 // Maskable: launchers crop to a circle of 80%, so the logo stays inside it.
 await writeFile("public/icons/maskable-512.png", await padded(512, 0.62));
 // iOS draws no transparency on the home screen.
 await writeFile("public/icons/apple-touch-icon.png", await padded(180, 0.78));
-await writeFile("desktop/assets/icon.png", await render(512));
 
 /** A .ico with PNG-compressed entries of the logo at each size. */
 async function ico(sizes) {
@@ -52,9 +50,8 @@ async function ico(sizes) {
   return Buffer.concat([header, ...images]);
 }
 
-// Windows app icon, and the site's /favicon.ico for browser tabs.
-await writeFile("desktop/assets/icon.ico", await ico([16, 24, 32, 48, 64, 128, 256]));
+// The site's /favicon.ico for browser tabs.
 await writeFile("src/app/favicon.ico", await ico([16, 32, 48]));
 console.log(
-  "Wrote public/icons/*.png, src/app/favicon.ico and desktop/assets/icon.{png,ico}.",
+  "Wrote public/icons/*.png and src/app/favicon.ico.",
 );

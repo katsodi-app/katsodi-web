@@ -25,7 +25,7 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/rooms]
 
 ## Правила поведения
 - Сервис выбирает только ведущий (сервер проверяет право смены источника).
-- Ссылки этих сервисов — синхронизируемый источник `service` (`syncSource` на сайте и в приложении; хосты: `streamingServices` в `src/lib/providers.ts`, `streamingService` в `native-desktop/src/domain/Text`).
+- Ссылки этих сервисов — синхронизируемый источник `service` (`syncSource` на сайте и в приложении; хосты: `streamingServices` в `src/lib/providers.ts`, `streamingService` в `desktop/src/domain/Text`).
 - «Назад» — шаг назад по страницам сервиса.
 - Сайт такие источники не синхронизирует: там каждый открывает ссылку у себя.
 

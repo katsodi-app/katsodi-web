@@ -147,23 +147,43 @@ export function SyncedPlayer({
     player.current?.rate?.(value);
   };
 
+  // A host's own change is ahead of the room state until it comes back:
+  // publishes still in flight, and the newest version this client wrote.
+  const inFlight = useRef(0);
+  const awaited = useRef<string | null>(null);
+  const awaitingOwn = (updatedAt: string) => {
+    if (inFlight.current > 0) return true;
+    const mine = awaited.current;
+    if (!mine) return false;
+    if (Date.parse(updatedAt) >= Date.parse(mine)) {
+      awaited.current = null;
+      return false;
+    }
+    return true;
+  };
+
   const publish = async (state: "playing" | "paused") => {
     const target = player.current;
     if (!target) return;
-    const position = Math.max(0, await target.time());
-    const form = new FormData();
-    form.set("room", latest.current.roomId);
-    form.set("source", latest.current.roomUrl);
-    form.set("state", state);
-    form.set("position", String(position));
+    inFlight.current += 1;
     try {
+      const position = Math.max(0, await target.time());
+      const form = new FormData();
+      form.set("room", latest.current.roomId);
+      form.set("source", latest.current.roomUrl);
+      form.set("state", state);
+      form.set("position", String(position));
       const result = await updatePlayback(initialResult, form);
-      if (result.status === "success" && result.playback)
+      if (result.status === "success" && result.playback) {
         own.current.add(result.playback.updated_at);
+        awaited.current = result.playback.updated_at;
+      }
       // A burst inside the server's rate limit is superseded by the next one.
       setFailed(result.status === "error" && result.code !== "rateLimit");
     } catch {
       setFailed(true);
+    } finally {
+      inFlight.current -= 1;
     }
   };
 
@@ -179,8 +199,12 @@ export function SyncedPlayer({
     const needsSeek = !target.live?.() && drifted(current, expected);
     const needsState = (state.state === "playing") !== playing;
     if (!force && !needsSeek && !needsState) return;
-    suppressUntil.current = Date.now() + SUPPRESS_MS;
     setRate(1);
+    // Only this client's own seek or play/pause needs its events ignored. A
+    // host's own state can come back with a room refresh before the publish
+    // call returns; suppressing then would swallow the host's next seek.
+    if (!needsSeek && !needsState) return;
+    suppressUntil.current = Date.now() + SUPPRESS_MS;
     if (needsSeek) {
       const ahead = state.state === "playing" ? lead.current : 0;
       measureLead.current = state.state === "playing";
@@ -205,6 +229,18 @@ export function SyncedPlayer({
       if (event === "play") setBlocked(false);
       if (!latest.current.canControl || Date.now() < suppressUntil.current)
         return;
+      // The event itself is published below. Sample the player now, so the
+      // timer measures later seeks from here and does not publish this same
+      // change a second time.
+      const sampled = player.current;
+      if (sampled)
+        void sampled.time().then((position) => {
+          lastSample.current = {
+            position,
+            at: performance.now(),
+            playing: sampled.playing(),
+          };
+        });
       // A player starting (or stopping) along with the room follows it.
       const room = latest.current.playback?.state;
       if (event === "play" && room !== "playing") void publish("playing");
@@ -245,6 +281,9 @@ export function SyncedPlayer({
   const version = playback?.updated_at;
   useEffect(() => {
     if (!ready || !version || own.current.has(version)) return;
+    // The host's own state can arrive before its publish call returns, and an
+    // older state after it; neither moves the host.
+    if (latest.current.canControl && awaitingOwn(version)) return;
     void follow(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- follow reads refs only.
   }, [ready, version]);
@@ -273,6 +312,8 @@ export function SyncedPlayer({
         return;
       }
       if (!state) return;
+      // A host is never pulled back to the state its own publish replaces.
+      if (canControl && awaitingOwn(state.updated_at)) return;
       const roomPlaying = state.state === "playing";
       if (roomPlaying !== playing) {
         // A member's own play or pause comes back; a host's was published.

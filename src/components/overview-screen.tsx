@@ -56,7 +56,7 @@ const walls = {
   anime: animeTall.slice(0, 3),
 };
 import { useLocale } from "./workspace-provider";
-import { publicLinks } from "@/lib/public-links";
+import { appDownloads, publicLinks } from "@/lib/public-links";
 import { OverviewFilm } from "./overview-film";
 
 /** A headline with one handwritten word, e.g. "Watch it *together*." */
@@ -167,14 +167,24 @@ export function OverviewScreen() {
               <ArrowUpRight size={16} />
             </Link>
             {/* The Windows app: the latest release of katsodi-app/katsodi-desktop. */}
-            <a
-              href="https://github.com/katsodi-app/katsodi-desktop/releases/latest/download/Katsodi-Setup.exe"
-              className="ov-button ov-button-ghost"
-              rel="noopener"
-            >
+            <a href={appDownloads.windows} className="ov-button ov-button-ghost" rel="noopener">
               <Download size={16} />
               {l.heroSecondary}
             </a>
+          </div>
+          {/* The other apps: the latest releases of katsodi-linux (AppImage)
+              and katsodi-mobile-android (APK). No iOS build is published. */}
+          <div className="ov-downloads" data-reveal>
+            <span className="ov-downloads-label">{l.heroDownloads}</span>
+            <a href={appDownloads.linux} className="ov-download" rel="noopener">
+              <Download size={14} />
+              {l.heroLinux}
+            </a>
+            <a href={appDownloads.android} className="ov-download" rel="noopener">
+              <Download size={14} />
+              {l.heroAndroid}
+            </a>
+            <span className="ov-downloads-note">{l.heroIosNote}</span>
           </div>
         </div>
         <div className="ov-glass-stage" data-tilt aria-hidden="true">
@@ -391,13 +401,33 @@ export function OverviewScreen() {
               </div>
               <div>
                 <dt>{l.openStackLabel}</dt>
-                <dd>Next.js · Supabase · LiveKit</dd>
+                <dd>Next.js · Qt/C++ · Kotlin · Supabase · LiveKit</dd>
+              </div>
+              <div>
+                <dt>{l.openPlatformsLabel}</dt>
+                <dd>Web · Windows · Linux · Android</dd>
               </div>
               <div>
                 <dt>{l.openLanguagesLabel}</dt>
                 <dd>RU · EN</dd>
               </div>
             </dl>
+            <ul className="ov-repos">
+              {[
+                ["Web", publicLinks.github],
+                ["Windows", publicLinks.githubDesktop],
+                ["Linux", publicLinks.githubLinux],
+                ["Android", publicLinks.githubAndroid],
+              ].map(([name, href]) => (
+                <li key={name}>
+                  <a href={href} {...external}>
+                    <Github size={13} />
+                    <span>{name}</span>
+                    <code>{href.replace("https://github.com/", "")}</code>
+                  </a>
+                </li>
+              ))}
+            </ul>
             <p className="ov-terminal-note">{l.openNote}</p>
           </div>
         </div>

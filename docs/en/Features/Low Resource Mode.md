@@ -12,7 +12,7 @@ tags: [katsodi/feature, katsodi/performance]
 > English · [[docs/Features/Low Resource Mode|Russian original]]
 
 ## Purpose
-One shared setting that makes Katsodi do less optional work on weak or busy computers, in the browser, the installed web app ([[docs/en/Features/Installable Web App]]) and the desktop app ([[docs/en/Features/Desktop Application]]). It reduces decoration and optional load; it does not remove features, change colours or shrink text.
+One shared setting that makes Katsodi do less optional work on weak or busy computers, in the browser, the installed web app ([[docs/en/Features/Installable Web App]]) and the desktop app ([[docs/en/Features/Native Desktop Client]]). It reduces decoration and optional load; it does not remove features, change colours or shrink text.
 
 ## Users and roles
 Every visitor; the choice is per browser profile. It has nothing to do with permissions: a weak computer may still be allowed to share its screen, and a strong one may lack the permission.

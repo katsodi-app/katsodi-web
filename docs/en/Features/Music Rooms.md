@@ -40,6 +40,7 @@ Queue tab: the import field (music rooms only), "Video or music link", Mix playl
 
 ## Technical implementation
 - Migration `20261108002200_music_rooms.sql`: `private.can_switch_track` (hosts, or any member of a music room) in `set_room_source` and `set_room_playback`; `add_room_queue_many` (up to 300, in order, once per 10 s per person); `mix_room_queue` (round robin by who added); `run_room_lifecycle` with the 10-day rule for music.
+- Migration `20261207003200_mix_queue_order.sql` (after 2200): Mix takes one time per call, so the order holds on a busy server. Without it mixing still works, but under load neighbouring tracks could occasionally swap.
 - `src/lib/music-links.ts` — link recognition (shared by browser and server); `src/lib/server/playlist-import.ts` — reads playlists through the APIs; `importToQueue` / `mixQueue` in `room-actions.ts`; `spotifyEmbed` in `providers.ts`.
 - `room-queue.tsx`, `room-source-form.tsx`, `music-suggestion.tsx`; the create form accepts `?format=music&import=`.
 

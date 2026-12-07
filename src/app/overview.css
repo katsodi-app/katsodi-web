@@ -343,6 +343,49 @@
   justify-content: center;
   gap: 12px;
 }
+/* Linux and Android downloads under the hero buttons: quieter chips. */
+.ov-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  margin-top: 16px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+}
+.ov-downloads-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ov-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.ov-download:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.14);
+}
+.ov-download:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.ov-downloads-note {
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 12px;
+}
 .ov-scroll {
   position: absolute;
   left: 50%;
@@ -869,7 +912,7 @@
 }
 .ov-facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
 }
@@ -889,6 +932,39 @@
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
+}
+.ov-repos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ov-repos a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ov-repos a:hover,
+.ov-repos a:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+.ov-repos span {
+  min-width: 64px;
+}
+.ov-repos code {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ov-terminal-note {
   margin: 0;

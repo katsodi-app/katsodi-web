@@ -183,19 +183,20 @@ describe("offline page and service worker", () => {
   });
 });
 
-// The native client lives in katsodi-desktop; this check runs where it is.
-describe.skipIf(!existsSync("native-desktop"))(
+// The native clients live in katsodi-desktop and katsodi-mobile-android; this
+// check runs where both are checked out beside this repository.
+describe.skipIf(!existsSync("../desktop") || !existsSync("../android"))(
   "native client resources",
   () => {
     it("are exported from the website's current strings, palettes and catalogue", async () => {
       // A runtime path: the tool exists only in a checkout with the native client.
-      const tool = "../../native-desktop/tools/export-resources.mjs";
+      const tool = "../../../desktop/tools/export-resources.mjs";
       const { exportAll } = await import(/* @vite-ignore */ tool);
       const files: Record<string, string> = await exportAll();
       for (const [name, content] of Object.entries(files))
         expect(
           readFileSync(
-            `native-desktop/resources/generated/${name}`,
+            `../desktop/resources/generated/${name}`,
             "utf8",
           ).replaceAll("\r\n", "\n"),
           `${name} is stale: run npm run native:export`,
@@ -206,7 +207,7 @@ describe.skipIf(!existsSync("native-desktop"))(
         encoding: "utf8",
       });
       expect(result.status, result.stderr).toBe(0);
-      const android = spawnSync(process.execPath, ["native-android/tools/phosphor-vectors.mjs", "--check"], {
+      const android = spawnSync(process.execPath, ["../android/tools/phosphor-vectors.mjs", "--check"], {
         encoding: "utf8",
       });
       expect(android.status, android.stderr).toBe(0);

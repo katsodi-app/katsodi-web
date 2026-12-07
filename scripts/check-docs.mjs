@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-const root = process.cwd();
+// The docs live at the repository root; the website (and this script) in web/.
+const root = existsSync(path.join(process.cwd(), "docs")) ? process.cwd() : path.resolve(process.cwd(), "..");
 async function walk(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   return (
@@ -23,7 +25,7 @@ async function walk(dir) {
             !(
               e.isDirectory() &&
               e.name === "build" &&
-              path.basename(dir) === "native-desktop"
+              (path.basename(dir) === "desktop" || dir.split(path.sep).includes("android"))
             ),
         )
         .map(async (e) =>
@@ -57,8 +59,10 @@ for (const file of files) {
     ...prose.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]+)?\]\]/g),
   ].map((m) => m[1]);
   if (!links.length) errors.push(`${id}: no wikilinks`);
+  // Like Obsidian: a full path, a trailing part of one, or a bare note name.
+  const resolves = (link, target) => target === link || target.endsWith(`/${link}`);
   for (const link of links)
-    if (!ids.has(link) && ![...ids].some((i) => i.split("/").at(-1) === link))
+    if (![...ids].some((i) => resolves(link, i)))
       errors.push(`${id}: broken [[${link}]]`);
   if (
     (id.startsWith("docs/Features/") || id.startsWith("docs/en/Features/")) &&
@@ -79,8 +83,9 @@ for (const file of files) {
         errors.push(`${id}: missing ${field}`);
   }
   if (
-    (id.startsWith("docs/") && !id.startsWith("docs/en/")) ||
-    ["README", "AGENTS", "supabase/README"].includes(id)
+    // Large specifications and reports in docs/specs are kept in their original language.
+    (id.startsWith("docs/") && !id.startsWith("docs/en/") && !id.startsWith("docs/specs/")) ||
+    ["AGENTS", "supabase/README", "web/supabase/README"].includes(id)
   ) {
     const translated = id.startsWith("docs/")
       ? id.replace(/^docs\//, "docs/en/")
@@ -89,13 +94,14 @@ for (const file of files) {
       errors.push(`${id}: missing English translation [[${translated}]]`);
     else {
       translationPairs++;
-      if (!links.includes(translated))
+      if (!links.some((l) => resolves(l, translated)))
         errors.push(`${id}: no English language link`);
       const english = await readFile(
         path.join(root, `${translated}.md`),
         "utf8",
       );
-      if (!english.includes(`[[${id}|Russian original]]`))
+      const backlink = english.match(/\[\[([^\]|]+)\|Russian original\]\]/)?.[1];
+      if (!backlink || !resolves(backlink, id))
         errors.push(`${translated}: no Russian original link`);
       for (const field of ["type", "status", "created", "updated", "tags"]) {
         const original = text.match(new RegExp(`^${field}:.*$`, "m"))?.[0];

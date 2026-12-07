@@ -25,7 +25,7 @@ Watch Netflix, HBO Max, Prime Video, Disney+ and Crunchyroll together in a video
 
 ## Behaviour rules
 - Only the host picks the service (the server checks the right to change the source).
-- Links of these services are a synchronizable source, `service` (`syncSource` on the website and in the app; hosts: `streamingServices` in `src/lib/providers.ts`, `streamingService` in `native-desktop/src/domain/Text`).
+- Links of these services are a synchronizable source, `service` (`syncSource` on the website and in the app; hosts: `streamingServices` in `src/lib/providers.ts`, `streamingService` in `desktop/src/domain/Text`).
 - Back steps back through the service's pages.
 - The website does not sync these sources: there each person opens the link on their own.
 

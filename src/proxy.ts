@@ -25,9 +25,12 @@ export async function proxy(request: NextRequest) {
     !!fandomSlug &&
     fandomSlug !== "request" &&
     !fandoms.some((fandom) => fandom.id === fandomSlug);
+  const adminPath = path === "/admin" || path.startsWith("/admin/");
   const config = supabaseConfig();
+  // Without a backend there is no administrator, so the admin panel is a
+  // real 404 here too (not a page that streams 200 and then says not found).
   if (!config)
-    return knownTrack && !checkFandom
+    return knownTrack && !checkFandom && !adminPath
       ? NextResponse.next()
       : missingPage(request);
   let response = NextResponse.next({ request });
@@ -101,7 +104,7 @@ export async function proxy(request: NextRequest) {
     }
     if (!knownFandom) return missingPage(request, response);
   }
-  if (path === "/admin" || path.startsWith("/admin/")) {
+  if (adminPath) {
     let admin = false;
     try {
       const result = await client.rpc("is_admin");

@@ -12,7 +12,7 @@ tags: [katsodi/feature, katsodi/pwa]
 > English · [[docs/Features/Installable Web App|Russian original]]
 
 ## Purpose
-Lets a supported browser install Katsodi as an app (PWA): its own window and icon, the same website, the same sign-in as that browser. It is the light way to "install" Katsodi when a maintained browser is already on the device, with no second browser runtime. The separate Windows client is [[docs/en/Features/Desktop Application]].
+Lets a supported browser install Katsodi as an app (PWA): its own window and icon, the same website, the same sign-in as that browser. It is the light way to "install" Katsodi when a maintained browser is already on the device, with no second browser runtime. The native apps are [[docs/en/Features/Native Desktop Client]] (Windows and Linux) and [[docs/en/Features/Native Android Client]].
 
 ## Users and roles
 Every visitor. Installing changes nothing about accounts, rooms or permissions.
@@ -57,6 +57,6 @@ A first visit without a network cannot work: the offline page exists only after 
 ## Related notes
 - [[docs/en/Home]]
 - [[docs/en/Architecture]]
-- [[docs/en/Features/Desktop Application]]
+- [[docs/en/Features/Native Desktop Client]]
 - [[docs/en/Features/Low Resource Mode]]
 - [[docs/en/Features/Settings]]

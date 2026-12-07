@@ -22,6 +22,8 @@ const routes = [
 test("pages load without Content Security Policy violations", async ({
   page,
 }) => {
+  // Twelve pages; one with a live player may never go network-idle.
+  test.setTimeout(150_000);
   await seedLocalRooms(page);
   await page.addInitScript(() => {
     const seen: string[] = [];
@@ -36,7 +38,9 @@ test("pages load without Content Security Policy violations", async ({
   );
   for (const route of routes) {
     await page.goto(route);
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await page
+      .waitForLoadState("networkidle", { timeout: 8000 })
+      .catch(() => {});
     const violations = await page.evaluate(
       () => (window as unknown as { __csp: string[] }).__csp,
     );

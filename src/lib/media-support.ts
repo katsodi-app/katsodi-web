@@ -29,8 +29,8 @@ import { manifestPath, type StreamInfo } from "./stream-manifest";
  * the embed is the provider's own official player, and the per-client
  * capabilities mirror each client's actual player code:
  * - website: src/components/room-player.tsx + src/lib/player-adapters.ts
- * - desktop: native-desktop PlayerController (helper page and frame helper)
- * - Android: native-android Embeds.plan / PlayerHost
+ * - desktop: desktop/ PlayerController (helper page and frame helper)
+ * - Android: android/ Embeds.plan / PlayerHost
  * Nothing here fetches anything; the server adds lookups (VK API, oEmbed).
  */
 

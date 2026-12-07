@@ -1,10 +1,16 @@
 name: Quality
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,4 +20,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint && pnpm typecheck && pnpm unit && pnpm docs:check && pnpm build
       - run: pnpm exec playwright install --with-deps chromium
+      # End-to-end tests run against the production build made above, as the
+      # site is served. `next dev` compiles each route on first visit, which
+      # on a CI runner outlasted the tests' timeouts and made them flaky.
       - run: pnpm e2e
+        env:
+          PLAYWRIGHT_SERVER_COMMAND: pnpm start --hostname 127.0.0.1 --port 3000
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

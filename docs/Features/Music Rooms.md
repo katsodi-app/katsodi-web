@@ -39,6 +39,7 @@ tags: [katsodi/feature, katsodi/rooms, katsodi/music]
 
 ## Техническая реализация
 - Миграция `20261108002200_music_rooms.sql`: `private.can_switch_track` (ведущие или любой участник музыкальной комнаты) в `set_room_source` и `set_room_playback`; `add_room_queue_many` (до 300, по порядку, раз в 10 с на человека); `mix_room_queue` (round robin по добавившему); `run_room_lifecycle` с правилом 10 дней для музыки.
+- Миграция `20261207003200_mix_queue_order.sql` (после 2200): «Перемешать» берёт одно время на весь вызов, поэтому порядок не сбивается на загруженном сервере. Без неё перемешивание работает, но под нагрузкой соседние треки изредка менялись местами.
 - `src/lib/music-links.ts` — распознавание ссылок (общий для браузера и сервера); `src/lib/server/playlist-import.ts` — чтение плейлистов через API; `importToQueue` / `mixQueue` в `room-actions.ts`; `spotifyEmbed` в `providers.ts`.
 - `room-queue.tsx`, `room-source-form.tsx`, `music-suggestion.tsx`; форма создания принимает `?format=music&import=`.
 

@@ -12,26 +12,38 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SOUNDCLOUD_CLIENT_ID: ${{ secrets.SOUNDCLOUD_CLIENT_ID }}
+      SOUNDCLOUD_CLIENT_SECRET: ${{ secrets.SOUNDCLOUD_CLIENT_SECRET }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # The refresh writes to the production database, so it needs the
+      # repository secrets. Without them (forks, or before they are added) the
+      # run ends successfully with a notice instead of failing every week.
+      - id: secrets
+        run: |
+          if [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Music chart refresh skipped: add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as repository secrets."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --global pnpm@12.16.1
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm music:check --for-publish
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      - run: pnpm music:refresh --database --no-write
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          SOUNDCLOUD_CLIENT_ID: ${{ secrets.SOUNDCLOUD_CLIENT_ID }}
-          SOUNDCLOUD_CLIENT_SECRET: ${{ secrets.SOUNDCLOUD_CLIENT_SECRET }}
-      - run: node scripts/build-music-chart.mjs
-      - run: node scripts/research-music-collections.mjs
-      - run: pnpm music:refresh --database --no-write --all-time-only
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - if: steps.secrets.outputs.ready == 'true'
+        run: npm install --global pnpm@12.16.1 && pnpm install --frozen-lockfile
+      - if: steps.secrets.outputs.ready == 'true'
+        run: pnpm music:check --for-publish
+      - if: steps.secrets.outputs.ready == 'true'
+        run: pnpm music:refresh --database --no-write
+      - if: steps.secrets.outputs.ready == 'true'
+        run: node scripts/build-music-chart.mjs
+      - if: steps.secrets.outputs.ready == 'true'
+        run: node scripts/research-music-collections.mjs
+      - if: steps.secrets.outputs.ready == 'true'
+        run: pnpm music:refresh --database --no-write --all-time-only

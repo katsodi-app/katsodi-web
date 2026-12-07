@@ -11,7 +11,7 @@ tags: [katsodi/feature, katsodi/pwa]
 > Русский · [[docs/en/Features/Installable Web App|English]]
 
 ## Зачем нужна
-Позволяет поддерживаемому браузеру установить Katsodi как приложение (PWA): отдельное окно и значок, тот же сайт и тот же вход, что в этом браузере. Это лёгкий способ «установить» Katsodi, когда на устройстве уже есть поддерживаемый браузер: вторая браузерная среда не нужна. Отдельный клиент для Windows — [[docs/Features/Desktop Application]].
+Позволяет поддерживаемому браузеру установить Katsodi как приложение (PWA): отдельное окно и значок, тот же сайт и тот же вход, что в этом браузере. Это лёгкий способ «установить» Katsodi, когда на устройстве уже есть поддерживаемый браузер: вторая браузерная среда не нужна. Собственные приложения для Windows и Linux — [[docs/Features/Native Desktop Client]], для Android — [[docs/Features/Native Android Client]].
 
 ## Пользователи и роли
 Все посетители. Установка ничего не меняет в аккаунтах, комнатах и правах.
@@ -56,6 +56,6 @@ Worker обрабатывает только `GET`-запросы своего o
 ## Связанные заметки
 - [[docs/Home]]
 - [[docs/Architecture]]
-- [[docs/Features/Desktop Application]]
+- [[docs/Features/Native Desktop Client]]
 - [[docs/Features/Low Resource Mode]]
 - [[docs/Features/Settings]]

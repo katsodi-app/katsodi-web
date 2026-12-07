@@ -62,6 +62,7 @@ beforeAll(async () => {
     "20261104001100_room_queue.sql",
     "20261106002000_room_lifecycle.sql",
     "20261108002200_music_rooms.sql",
+    "20261207003200_mix_queue_order.sql",
   ])
     await db.exec(readFileSync(`supabase/migrations/${file}`, "utf8"));
   await db.exec("grant usage on schema public to service_role");

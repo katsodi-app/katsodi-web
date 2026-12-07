@@ -694,8 +694,21 @@ const translations: Record<LegalSlug, Translation> = {
           <a href={publicLinks.github} target="_blank" rel="noopener noreferrer">
             GitHub
           </a>{" "}
-          под лицензией MIT. Можно посмотреть, как всё устроено, предложить идеи
-          и улучшения или запустить свою копию. Изображения, музыка и данные о
+          под лицензией MIT: сайт,{" "}
+          <a href={publicLinks.githubDesktop} target="_blank" rel="noopener noreferrer">
+            приложение для Windows
+          </a>
+          ,{" "}
+          <a href={publicLinks.githubLinux} target="_blank" rel="noopener noreferrer">
+            версия для Linux
+          </a>{" "}
+          и{" "}
+          <a href={publicLinks.githubAndroid} target="_blank" rel="noopener noreferrer">
+            приложение для Android
+          </a>
+          , у каждого свой репозиторий. Можно посмотреть, как всё устроено,
+          предложить идеи и улучшения или запустить свою копию. Версии для iOS
+          пока нет. Изображения, музыка и данные о
           фандомах из других источников под эту лицензию не попадают — их
           источники указаны на странице{" "}
           <Link href="/credits">источников изображений</Link>.

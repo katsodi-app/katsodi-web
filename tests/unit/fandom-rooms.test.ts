@@ -8,7 +8,7 @@ import { serverRoomSchema, safeNext } from "../../src/lib/server/contracts";
 import { fandoms } from "../../src/lib/fandoms";
 import information from "../../src/data/fandom-information.json";
 import officialLinks from "../../src/data/fandom-official-links.json";
-import removed from "../../docs/audits/removed-watch-links-2026-11-10.json";
+import removed from "../fixtures/removed-watch-links-2026-11-10.json";
 const base = {
   name: "Film night",
   description: "",

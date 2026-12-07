@@ -9,7 +9,7 @@ import { fandomAssets } from "../../src/data/editorial";
 describe("artwork catalogue", () => {
   it("restores the original effective avatars selected by the owner", async () => {
     const { default: snapshot } =
-      await import("../../docs/audits/legal-evidence-2026-11-10.json");
+      await import("../fixtures/legal-evidence-2026-11-10.json");
     for (const original of snapshot.effectiveArtwork) {
       expect(fandomAssets[original.fandomId].src).toBe(original.src);
       expect(fandomAssets[original.fandomId].author).toBe(original.author);

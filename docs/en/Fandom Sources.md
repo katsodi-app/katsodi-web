@@ -10,7 +10,7 @@ tags: [katsodi/content, katsodi/sources]
 
 > English · [[docs/Fandom Sources|Russian original]]
 
-All 150 fandoms have short RU/EN information linked to Wikipedia. The old 80-destination watch catalogue was removed from the app; its review archive is docs/audits/removed-watch-links-2026-11-10.json, not a list of authorised free screenings. Re:ANIME and LiveBall parsers were removed. Fandom Discord links invite discussion of official free releases and authorised screenings, without guaranteeing rights for every community post.
+All 150 fandoms have short RU/EN information linked to Wikipedia. The old 80-destination watch catalogue was removed from the app; its review archive is web/tests/fixtures/removed-watch-links-2026-11-10.json, not a list of authorised free screenings. Re:ANIME and LiveBall parsers were removed. Fandom Discord links invite discussion of official free releases and authorised screenings, without guaranteeing rights for every community post.
 
 Current manifests: src/data/fandom-information.json and src/data/fandom-official-links.json. Availability, subscriptions and regional restrictions depend on the official provider. Viewing access is not permission for public transmission.
 
