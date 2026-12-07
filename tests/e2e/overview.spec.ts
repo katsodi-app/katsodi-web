@@ -75,9 +75,12 @@ test("launch film plays locally and motion respects user preferences", async ({
   await page
     .getByRole("button", { name: "Смотреть ролик", exact: true })
     .click();
-  // While playing, the toggle shows on hover (and on keyboard focus).
-  await page.locator(".overview-video-frame").hover();
-  await page.getByRole("button", { name: "Пауза ролика", exact: true }).click();
+  // While playing, the toggle shows on hover and on keyboard focus. The
+  // keyboard path is used: a pointer click waits for the hover to reveal the
+  // toggle, and on a busy runner that wait outlasted the 20-second film.
+  const pause = page.getByRole("button", { name: "Пауза ролика", exact: true });
+  await expect(pause).toBeEnabled();
+  await pause.press("Enter");
   expect(
     await video.evaluate((element: HTMLVideoElement) => element.paused),
   ).toBe(true);
