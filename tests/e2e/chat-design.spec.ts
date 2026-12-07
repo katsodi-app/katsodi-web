@@ -2646,8 +2646,18 @@ test("the room workspace passes automated WCAG 2.1 AA checks", async ({
   room.queue = [];
   await openFixture(page, true, room, undefined, true);
   await page.waitForTimeout(600);
-  const scan = async () =>
-    (
+  const scan = async () => {
+    // A switch's colours mid-transition are not what anyone reads.
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every(
+          (a) =>
+            a.playState !== "running" ||
+            a.effect?.getComputedTiming().iterations === Infinity,
+        ),
+    );
+    return (
       await new AxeBuilder({ page })
         .include(".room-workspace")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -2658,6 +2668,7 @@ test("the room workspace passes automated WCAG 2.1 AA checks", async ({
       // Why it failed (colours, sizes) shows up in the failure diff.
       summary: v.nodes[0]?.failureSummary,
     }));
+  };
   expect(await scan()).toEqual([]);
   for (const mode of ["Сервисы", "Браузер", "Поиск"]) {
     await page.getByRole("button", { name: mode, exact: true }).click();
