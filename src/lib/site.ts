@@ -18,8 +18,9 @@ export const SHARE_IMAGE = {
 
 type PageMetadata = {
   /**
-   * The route's own path, which becomes its canonical address. Only the
-   * root layout leaves it out: a canonical there would apply to every page.
+   * The route's own path, which becomes its canonical address on indexable
+   * pages. Only the root layout leaves it out: a canonical there would apply
+   * to every page.
    */
   path?: string;
   title: string;
@@ -41,7 +42,9 @@ export function pageMetadata({
   return {
     title,
     description,
-    ...(path ? { alternates: { canonical: path } } : {}),
+    // A canonical on a noindex page would point search engines at an address
+    // the same page asks them to skip.
+    ...(path && index ? { alternates: { canonical: path } } : {}),
     openGraph: {
       type: "website",
       siteName: SITE_NAME,

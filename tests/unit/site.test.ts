@@ -23,9 +23,9 @@ describe("search visibility", () => {
 
   it("sets no canonical in the layout default and noindex on private pages", () => {
     expect(pageMetadata({ title: "Katsodi" }).alternates).toBeUndefined();
-    expect(
-      pageMetadata({ path: "/login", title: "Вход", index: false }).robots,
-    ).toEqual({ index: false, follow: false });
+    const login = pageMetadata({ path: "/login", title: "Вход", index: false });
+    expect(login.robots).toEqual({ index: false, follow: false });
+    expect(login.alternates).toBeUndefined();
   });
 
   it("lists public pages only and never blocks a page that carries noindex", () => {
