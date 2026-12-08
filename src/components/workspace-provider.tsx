@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { z } from "zod";
-import { messages, type Locale } from "@/lib/i18n";
+import { isLocale, messages, type Locale } from "@/lib/i18n";
 import { storedRoomSchema, type LocalRoom } from "@/lib/rooms";
 import { type CompanionTrack } from "@/lib/companion";
 
@@ -119,8 +119,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const storedLocale = localStorage.getItem("katsodi.locale");
-      if (storedLocale === "en" || storedLocale === "ru")
-        updateLocale(storedLocale);
+      if (isLocale(storedLocale)) updateLocale(storedLocale);
       const raw = localStorage.getItem("katsodi.workspace.v1");
       if (raw) {
         const result = stateSchema.safeParse(JSON.parse(raw));

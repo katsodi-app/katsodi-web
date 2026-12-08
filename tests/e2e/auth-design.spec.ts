@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { localVideoRoom, seedLocalRooms } from "./local-rooms";
+import { chooseLanguage } from "./language";
 
 test("focused authentication keeps navigation, password visibility and locales clear", async ({
   page,
@@ -25,7 +26,7 @@ test("focused authentication keeps navigation, password visibility and locales c
   await expect(
     page.getByText("От 12 до 128 символов.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("heading", { name: "Create account", exact: true }),
   ).toBeVisible();

@@ -14,6 +14,7 @@ import {
 import information from "@/data/fandom-information.json";
 import officialLinks from "@/data/fandom-official-links.json";
 import type { NetworkRoom } from "@/lib/server/network-data";
+import { contentLocale } from "@/lib/i18n";
 import { useWorkspace } from "./workspace-provider";
 export type FandomRoomsResult = {
   status: "ready" | "unconfigured" | "failed";
@@ -62,7 +63,8 @@ export function FandomConnections({
   const official = (officialLinks as Record<string, Official[]>)[id] ?? [];
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const source = info?.sources[locale] || info?.sources.en;
+  const text = contentLocale(locale);
+  const source = info?.sources[text] || info?.sources.en;
   return (
     <>
       <div className="fandom-story-grid">
@@ -70,8 +72,8 @@ export function FandomConnections({
           <p className="section-index">{d.aboutEyebrow}</p>
           <h2>{d.about}</h2>
           <p>
-            {info?.description[locale] ||
-              info?.summary[locale] ||
+            {info?.description[text] ||
+              info?.summary[text] ||
               summary ||
               d.noSummary}
           </p>

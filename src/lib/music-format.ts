@@ -29,13 +29,17 @@ export const soundcloudWidgetUrl = (url: string) =>
 export const soundcloudSearchUrl = (track: MusicTrack) =>
   `https://soundcloud.com/search/sounds?q=${encodeURIComponent(`${track.artists[0]} ${track.title}`)}`;
 
-type Locale = "ru" | "en";
+type Locale = "ru" | "en" | "pl";
 const streamFormatters = {
   ru: new Intl.NumberFormat("ru", {
     notation: "compact",
     maximumFractionDigits: 2,
   }),
   en: new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 2,
+  }),
+  pl: new Intl.NumberFormat("pl", {
     notation: "compact",
     maximumFractionDigits: 2,
   }),
@@ -62,6 +66,16 @@ export function musicDescription(track: MusicTrack, locale: Locale) {
         ? `Релиз на Spotify: ${formatDate(track.released, "ru")}.`
         : "",
       `${streams} прослушиваний на Spotify на ${checked} — ${track.rank}-е место среди самых прослушиваемых песен за всё время.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  if (locale === "pl")
+    return [
+      `„${track.title}” — ${artists}.`,
+      track.released
+        ? `Premiera w Spotify: ${formatDate(track.released, "pl")}.`
+        : "",
+      `${streams} odtworzeń w Spotify na dzień ${checked} — ${track.rank}. miejsce wśród najczęściej odtwarzanych piosenek wszech czasów.`,
     ]
       .filter(Boolean)
       .join(" ");

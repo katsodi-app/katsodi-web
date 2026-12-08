@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { musicTracks } from "../../src/lib/music";
+import { chooseLanguage } from "./language";
 
 const pages = [
   ["terms", "Условия использования", "Условия использования"],
@@ -70,7 +71,7 @@ test("documents show only provided owner facts and working contents", async ({
   await expect(page).toHaveURL(/#rooms$/);
   await expect(page.locator("#rooms")).toBeInViewport();
 
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.locator(".legal-meta")).toContainText("Last updated");
   await expect(page.locator(".legal-page")).toHaveAttribute("lang", "en");
   await expect(
@@ -79,7 +80,7 @@ test("documents show only provided owner facts and working contents", async ({
   await expect(page.locator("#rooms")).toContainText(
     "selecting a fandom is optional",
   );
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
   await expect(
     page.getByRole("heading", { level: 1, name: "Условия использования" }),
   ).toBeVisible();
@@ -112,18 +113,18 @@ test("contacts are shared across requests without inventing a company or data re
   );
   await expect(page.locator("#controller")).toHaveCount(0);
   await expect(page.locator(".legal-toc a")).toHaveCount(17);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.locator("#children")).toContainText("aged 16 and over");
   await expect(page.locator(".legal-placeholder")).toHaveCount(0);
   await expect(page.locator(".legal-body")).not.toContainText(
     /Оператор:|Operator:/,
   );
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
   await page.goto("/copyright");
   await expect(page.locator("#embeds")).toContainText(
     "Подписка и доступ сами по себе не разрешают публичный показ",
   );
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.locator("#embeds")).toContainText(
     "A subscription or access to a source does not itself permit a public screening",
   );

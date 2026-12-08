@@ -1,11 +1,9 @@
 // Browser-only test harness. Never imported by app routes or used for authorization.
 import { createRoot } from "react-dom/client";
-import {
-  WorkspaceProvider,
-  useWorkspace,
-} from "../../src/components/workspace-provider";
+import { WorkspaceProvider } from "../../src/components/workspace-provider";
 import { SharedRoom } from "../../src/components/network-rooms";
 import { Shell } from "../../src/components/shell";
+import { LanguagePicker } from "../../src/components/language-picker";
 import type { RoomSnapshot } from "../../src/lib/server/network-data";
 declare global {
   interface Window {
@@ -15,7 +13,6 @@ declare global {
   }
 }
 function Preview() {
-  const { setLocale } = useWorkspace();
   if (window.__chatShell)
     return (
       <Shell>
@@ -28,8 +25,7 @@ function Preview() {
         className="language-switch"
         style={{ margin: "20px auto", width: "fit-content" }}
       >
-        <button onClick={() => setLocale("ru")}>RU</button>
-        <button onClick={() => setLocale("en")}>EN</button>
+        <LanguagePicker />
       </div>
       <main style={{ maxWidth: 1300, padding: "12px 24px 40px" }}>
         <SharedRoom

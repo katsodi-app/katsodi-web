@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowUpRight, Github, Menu, Moon, Sun } from "lucide-react";
 import { IntentLink as Link } from "./intent-link";
 import { useWorkspace } from "./workspace-provider";
+import { LanguagePicker } from "./language-picker";
 import { useTheme } from "./theme-provider";
 import { publicLinks } from "@/lib/public-links";
 import { OverviewMotion } from "./overview-motion";
@@ -14,7 +15,7 @@ import { FooterBrand, SiteFooter } from "./site-footer";
  * and the shared site footer.
  */
 export function OverviewLayout({ children }: { children: ReactNode }) {
-  const { t, locale, setLocale } = useWorkspace();
+  const { t } = useWorkspace();
   const { theme, setTheme } = useTheme();
   const c = t.overviewLanding;
   const l = t.landing;
@@ -26,7 +27,11 @@ export function OverviewLayout({ children }: { children: ReactNode }) {
       </a>
       <header className="ov-topbar">
         <div className="ov-topbar-inner">
-          <Link href="/overview" className="kf-brand ov-brand" aria-label="Katsodi">
+          <Link
+            href="/overview"
+            className="kf-brand ov-brand"
+            aria-label="Katsodi"
+          >
             <FooterBrand />
           </Link>
           <nav className="ov-links" aria-label={c.navigation}>
@@ -35,20 +40,7 @@ export function OverviewLayout({ children }: { children: ReactNode }) {
             <a href="#open-source">{l.navOpen}</a>
           </nav>
           <div className="ov-actions">
-            <div className="language-switch" aria-label={t.language}>
-              <button
-                aria-pressed={locale === "ru"}
-                onClick={() => setLocale("ru")}
-              >
-                RU
-              </button>
-              <button
-                aria-pressed={locale === "en"}
-                onClick={() => setLocale("en")}
-              >
-                EN
-              </button>
-            </div>
+            <LanguagePicker />
             <button
               className="ov-icon-button"
               type="button"
@@ -57,7 +49,11 @@ export function OverviewLayout({ children }: { children: ReactNode }) {
             >
               {theme === "paper" ? <Moon size={17} /> : <Sun size={17} />}
             </button>
-            <a className="ov-button ov-button-ghost ov-hide-small" href={publicLinks.github} {...external}>
+            <a
+              className="ov-button ov-button-ghost ov-hide-small"
+              href={publicLinks.github}
+              {...external}
+            >
               <Github size={16} />
               {l.github}
             </a>

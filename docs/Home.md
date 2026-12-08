@@ -131,7 +131,8 @@
 > - [[docs/Features/Quick Search]]
 > - [[docs/Features/Settings]]
 > - [[docs/Features/Themes]]
-> - [[docs/Features/Localization]]
+> - [[docs/Features/Localization]] — английский, русский и польский; меню языка с флагами.
+> - [[docs/Features/Apple Emoji]] — эмодзи в стиле iOS на сайте и во всех приложениях.
 > - [[docs/Features/Visual Redesign]]
 > - [[docs/Features/Liner Aesthetics Redesign]]
 > - [[docs/Features/Landing Page]]

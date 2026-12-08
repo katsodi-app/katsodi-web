@@ -6,6 +6,7 @@ import { assets, fandomAssets } from "@/data/editorial";
 import { EditorialImage } from "./editorial-image";
 import { useWorkspace } from "./workspace-provider";
 import { PageIntro } from "./page-design";
+import { EmojiText } from "./emoji";
 export function CreditsScreen() {
   const { t, locale } = useWorkspace();
   const [limit, setLimit] = useState(24);
@@ -87,6 +88,20 @@ export function CreditsScreen() {
           {t.showMore}
         </button>
       )}
+      <h2>{t.design.emojiCredits}</h2>
+      <p className="form-hint">
+        <EmojiText text="😀 🎬 🎧 🇵🇱 " />
+        {t.design.emojiCreditsBody}{" "}
+        <a
+          className="text-link"
+          href="https://github.com/iamcal/emoji-data"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          emoji-data
+          <ArrowUpRight size={15} />
+        </a>
+      </p>
     </>
   );
 }

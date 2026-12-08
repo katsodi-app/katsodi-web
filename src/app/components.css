@@ -152,8 +152,11 @@ textarea {
   border-color: transparent;
   background: var(--surface-elevated);
 }
-.language-switch button {
+.language-picker-button {
   font-size: var(--text-xs);
+}
+.language-picker-menu button {
+  font-size: var(--text-sm);
 }
 main > footer {
   font-size: var(--text-xs);

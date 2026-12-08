@@ -131,7 +131,8 @@ Each feature is a note made from [[docs/en/Features/Feature Template]]: status, 
 > - [[docs/en/Features/Quick Search]]
 > - [[docs/en/Features/Settings]]
 > - [[docs/en/Features/Themes]]
-> - [[docs/en/Features/Localization]]
+> - [[docs/en/Features/Localization]] — English, Russian and Polish; a language menu with flags.
+> - [[docs/en/Features/Apple Emoji]] — iOS-style emoji on the website and in every app.
 > - [[docs/en/Features/Visual Redesign]]
 > - [[docs/en/Features/Liner Aesthetics Redesign]]
 > - [[docs/en/Features/Landing Page]]

@@ -1,9 +1,6 @@
 // Isolated visual harness for signed-in forms and framework states. Not an app route.
 import { createRoot } from "react-dom/client";
-import {
-  WorkspaceProvider,
-  useWorkspace,
-} from "../../src/components/workspace-provider";
+import { WorkspaceProvider } from "../../src/components/workspace-provider";
 import { ProfileForm } from "../../src/components/account-forms";
 import {
   NetworkCatalog,
@@ -60,6 +57,7 @@ const requests = [
   },
 ];
 import ErrorPage from "../../src/app/error";
+import { LanguagePicker } from "../../src/components/language-picker";
 import Loading from "../../src/app/loading";
 declare global {
   interface Window {
@@ -68,7 +66,6 @@ declare global {
   }
 }
 function Content() {
-  const { setLocale } = useWorkspace();
   const mode = window.__brandMode;
   return (
     <div className="brand-app">
@@ -77,8 +74,7 @@ function Content() {
           className="language-switch"
           style={{ margin: "20px auto", width: "fit-content" }}
         >
-          <button onClick={() => setLocale("ru")}>RU</button>
-          <button onClick={() => setLocale("en")}>EN</button>
+          <LanguagePicker />
         </header>
         <main style={{ maxWidth: 1300 }}>
           {mode === "create" ? (

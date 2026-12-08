@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseLanguage } from "./language";
 
 // The glass preview floats and the progress bar loops; reduced motion keeps
 // keyboard and layout assertions stable and exercises the supported setting.
@@ -20,8 +21,8 @@ test("overview motion leaves hydration clean", async ({ page }) => {
     await page.goto("/overview");
     await page.mouse.move(200, 300);
     await page.mouse.wheel(0, 600);
-    await page.getByRole("button", { name: "EN", exact: true }).click();
-    await page.getByRole("button", { name: "RU", exact: true }).click();
+    await chooseLanguage(page, "English");
+    await chooseLanguage(page, "Русский");
     await page.goto("/home");
   }
   expect(errors).toEqual([]);
@@ -163,13 +164,13 @@ test("standalone overview presents both languages, open source and working secti
     "href",
     "https://t.me/katsodi",
   );
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(title).toContainText("Watch it");
   await expect(page.locator(".ov-honest")).toContainText(
     "Local drafts stay only in your browser",
   );
   await expect(footer).toContainText("Katsodi is an open-source project.");
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
   if (info.project.name === "mobile") {
     const menu = page.locator(".ov-menu");
     await menu.locator("summary").click();

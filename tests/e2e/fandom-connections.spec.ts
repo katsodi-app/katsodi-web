@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseLanguage } from "./language";
 test("poster opens an attributed fandom page and preselects its room fandom", async ({
   page,
 }) => {
@@ -49,7 +50,7 @@ test("poster opens an attributed fandom page and preselects its room fandom", as
   await expect(
     page.getByRole("link", { name: "Создать комнату для этого фандома" }),
   ).toHaveAttribute("href", "/network/create?fandom=cinema-6");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("heading", { name: "About this world" }),
   ).toBeVisible();

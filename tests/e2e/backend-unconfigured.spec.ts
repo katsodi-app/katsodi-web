@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { chooseLanguage } from "./language";
 
 test.describe("without backend configuration", () => {
   let configured = false;
@@ -52,7 +53,7 @@ test.describe("without backend configuration", () => {
       fullPage: true,
       animations: "disabled",
     });
-    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await chooseLanguage(page, "English");
     await expect(
       page.getByText(
         "The server is not connected yet. Accounts and shared rooms are unavailable.",

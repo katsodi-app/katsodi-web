@@ -576,24 +576,86 @@ p {
   align-items: center;
   gap: 22px;
 }
-.language-switch {
+/* Emoji drawn with the bundled Apple artwork (components/emoji.tsx). */
+img.emoji {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin: 0 0.05em;
+  vertical-align: -0.22em;
+  object-fit: contain;
+}
+.language-picker {
+  position: relative;
+}
+.language-picker-button {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9px;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--border);
+  color: var(--foreground);
 }
-.language-switch button {
-  border: 0;
-  background: none;
-  border-radius: 6px;
-  padding: 6px 9px;
+.language-picker-button img.emoji {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  vertical-align: middle;
+}
+.language-picker-button svg {
   color: var(--muted-foreground);
-  min-height: 36px;
+  transition: transform 0.15s ease;
 }
-.language-switch button[aria-pressed="true"] {
+.language-picker-button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.language-picker-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 120;
+  display: grid;
+  min-width: 210px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--surface-elevated, var(--surface));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.settings-card .language-picker-menu {
+  left: 0;
+  right: auto;
+}
+.language-picker-menu button {
+  display: grid;
+  grid-template-columns: 22px 1fr 16px;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--foreground);
+  text-align: left;
+}
+.language-picker-menu button img.emoji {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.language-picker-menu button:hover,
+.language-picker-menu button:focus-visible {
   background: var(--selected);
+  outline: none;
+}
+.language-picker-menu button[aria-checked="true"] {
+  font-weight: 600;
+}
+.language-picker-menu button svg {
   color: var(--accent);
 }
 main {
@@ -1955,9 +2017,6 @@ footer a:hover {
   .top-actions .button {
     padding: 11px;
     min-width: 44px;
-  }
-  .language-switch button {
-    min-height: 36px;
   }
   main {
     padding: 5px 20px 85px;

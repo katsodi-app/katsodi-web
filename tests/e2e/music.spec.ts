@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { musicTracks } from "../../src/lib/music";
+import { chooseLanguage } from "./language";
 
 const first = musicTracks[0];
 const second = musicTracks[1];
@@ -31,7 +32,7 @@ test("music actions restore language and room context and react when the dock is
   await expect(actions.first().locator('input[name="room"]')).toHaveValue(
     roomId,
   );
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
   await expect(
     actions.getByRole("button", { name: /^Слушать в комнате:/ }),
   ).toHaveCount(150);
@@ -78,7 +79,7 @@ test("music discovery distinguishes global charts, source limits and room action
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(100);
   await page.getByRole("button", { name: /Трендовые треки/ }).click();
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(60);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("heading", { name: /^Trending Tracks/ }),
   ).toBeVisible();
@@ -169,14 +170,14 @@ test("a track page shows its facts, links and the Spotify player", async ({
   await page.getByRole("link", { name: new RegExp(`Следующий: #2`) }).click();
   await expect(page).toHaveURL(new RegExp(`/music/${second.slug}$`));
 
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("link", { name: /Open in Spotify/ }),
   ).toBeVisible();
   await expect(page.locator(".music-about > p")).toContainText(
     "among the most-streamed songs of all time",
   );
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
 });
 
 test("SoundCloud: a matched track gets a player, the rest a search link", async ({

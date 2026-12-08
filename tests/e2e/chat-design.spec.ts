@@ -4,6 +4,7 @@ import { build } from "esbuild";
 import { detectMedia } from "../../src/lib/media-support";
 import type { RoomSnapshot } from "../../src/lib/server/network-data";
 import type { PlayerResolution } from "../../src/lib/player";
+import { chooseLanguage } from "./language";
 const roomId = "20000000-0000-4000-8000-000000000001";
 // Matches the room snapshot endpoint with or without the ?after= delta cursor.
 const roomApi = new RegExp(`/api/rooms/${roomId}(?:\\?.*)?$`);
@@ -773,7 +774,7 @@ test("player embeds a supported URL and explains independent playback in both lo
       exact: false,
     }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(frame).toHaveAttribute("title", "Embedded video player");
   await page.screenshot({
     path: ".local/player-" + info.project.name + ".png",
@@ -881,7 +882,7 @@ test("voice lounge uses actual call state, explicit microphone controls, deafen 
   await lounge.screenshot({
     path: `.local/voice-lounge-${info.project.name}.png`,
   });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("region", { name: "Voice lounge" }),
   ).toBeVisible();
@@ -1035,7 +1036,7 @@ test("microphone permission errors are actionable in both locales", async ({
   await expect(page.locator(".mic-check [role=alert]")).toContainText(
     "Разреши микрофон",
   );
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.locator(".mic-check [role=alert]")).toContainText(
     "Allow the microphone",
   );
@@ -1221,7 +1222,7 @@ test("missing media migration disables attachments and keeps text composer", asy
   await expect(
     page.getByRole("textbox", { name: "Сообщение", exact: true }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByText(
       "Attachments are not enabled for this room yet. Text messages are available.",
@@ -1349,7 +1350,7 @@ test("members follow the shared timeline and can join when autoplay is blocked",
   await expect
     .poll(async () => (await yt(page)).state, { timeout: 8000 })
     .toBe(2);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.locator(".sync-status")).toContainText(
     "Playback follows the room's host",
   );
@@ -1782,7 +1783,7 @@ test("a created music room explains a failed import in both locales and keeps th
   await expect(page.getByRole("alert")).toContainText(
     "Комната создана, но треки не добавились",
   );
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(page.getByRole("alert")).toContainText(
     "The room was created, but its tracks could not be added",
   );
@@ -2772,7 +2773,7 @@ test("three participants keep readable identities, separate actions and an align
     { id: third, display_name: "Katsodi", username: "katsodi" },
   ];
   await openFixture(page, true, snapshot);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   for (const width of [360, 390, 768, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("tab", { name: /People/ }).click();
@@ -2831,7 +2832,7 @@ test("three participants keep readable identities, separate actions and an align
     });
   }
   await page.setViewportSize({ width: 360, height: 900 });
-  await page.getByRole("button", { name: "RU", exact: true }).click();
+  await chooseLanguage(page, "Русский");
   expect(
     await page.locator(".voice-controls").evaluate((controls) => {
       const group = controls
@@ -2860,7 +2861,7 @@ test("fullscreen shared stages and voice adapt to the available screen", async (
   room.demo = null;
   room.browser = null;
   await openFixture(page, true, room);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   for (const [width, height] of [
     [1920, 1080],
     [1280, 900],
@@ -2931,7 +2932,7 @@ test("fullscreen browser fills its stage and website iframe survives exit", asyn
   room.site = null;
   room.browser = null;
   await openFixture(page, true, room);
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await page.getByRole("button", { name: "Full screen", exact: true }).click();
   await expect(page.locator(".room-fullscreen")).toHaveClass(/is-fullscreen/);
   await page.getByRole("button", { name: "Browser", exact: true }).click();

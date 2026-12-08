@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { captureAll, skipCapture } from "./capture";
 import { musicTracks } from "../../src/lib/music";
 import { build } from "esbuild";
+import { chooseLanguage } from "./language";
 let bundle = "",
   styles: string[] = [];
 test.beforeAll(async ({ request }) => {
@@ -519,7 +520,7 @@ test("profiles show level progress and achievements with locked states", async (
   await expect(cards.nth(2)).toHaveClass(/is-locked/);
   await expect(cards.nth(2)).toContainText("Легендарное");
   await expect(cards.nth(2)).toContainText("Ещё не открыто");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(cards.nth(1)).toContainText("Room Creator");
 });
 test("the catalogue marks inactive rooms with their deletion countdown", async ({

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { localVideoRoom, seedLocalRooms } from "./local-rooms";
+import { chooseLanguage } from "./language";
 const pages = [
   ["welcome", "/"],
   ["home", "/home"],
@@ -71,7 +72,7 @@ test("fandom detail selection persists and planned friends remain honest", async
         .locator("main section")
         .getByRole("link", { name: "Войти", exact: true }),
     ).toHaveAttribute("href", "/login?next=/friends");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("heading", { name: "Your people", exact: false, level: 1 }),
   ).toBeVisible();
@@ -93,7 +94,7 @@ test("new pages retain the light theme and English layout", async ({
 }, info) => {
   await page.goto("/settings");
   await page.getByRole("button", { name: /Paper/ }).click();
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   for (const [name, path] of [
     ["welcome", "/"],
     ["friends", "/friends"],

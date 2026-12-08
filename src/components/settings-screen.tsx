@@ -10,12 +10,13 @@ import {
   UserRound,
 } from "lucide-react";
 import { useWorkspace } from "./workspace-provider";
+import { LanguagePicker } from "./language-picker";
 import { ThemePicker } from "./theme-picker";
 import { PageIntro } from "./page-design";
 import { InstallSettings, PerformanceSettings } from "./platform-settings";
 
 export function SettingsScreen() {
-  const { t, locale, setLocale, clear, ready } = useWorkspace();
+  const { t, clear, ready } = useWorkspace();
   return (
     <>
       <PageIntro
@@ -61,14 +62,7 @@ export function SettingsScreen() {
                 <h2>{t.language}</h2>
                 <p>{t.languageHint}</p>
               </div>
-              <select
-                aria-label={t.language}
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as "ru" | "en")}
-              >
-                <option value="ru">Русский</option>
-                <option value="en">English</option>
-              </select>
+              <LanguagePicker showName />
             </section>
             <PerformanceSettings />
             <InstallSettings />

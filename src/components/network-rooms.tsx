@@ -35,6 +35,8 @@ import type {
   RoomSnapshot,
   InviteMeta,
 } from "@/lib/server/network-data";
+import { contentLocale } from "@/lib/i18n";
+import { Emoji, EmojiText } from "./emoji";
 import { useWorkspace } from "./workspace-provider";
 import { ActionStatus, BackendNotice } from "./account-forms";
 import { FandomPicker } from "./fandom-picker";
@@ -155,7 +157,8 @@ function ForYou({
       recommendRooms(rooms, {
         taste,
         live: inputs.live,
-        locale,
+        // Room language is told from the script: Polish rooms read as Latin.
+        locale: contentLocale(locale),
         userId,
         limit: 6,
         fandomName: (id) => fandoms.find((f) => f.id === id)?.name,
@@ -181,7 +184,9 @@ function ForYou({
             <Link href={`/room/${room.id}`}>
               <Cover art={room.art} fandomId={room.fandom_id} />
               <span>
-                <strong>{room.name}</strong>
+                <strong>
+                  <EmojiText text={room.name} />
+                </strong>
                 <small>{reasonText(t, reason)}</small>
               </span>
             </Link>
@@ -298,7 +303,9 @@ export function NetworkCatalog({
               >
                 <Link href={`/room/${room.id}`}>
                   <Cover art={room.art} fandomId={room.fandom_id} />
-                  <h2>{room.name}</h2>
+                  <h2>
+                    <EmojiText text={room.name} />
+                  </h2>
                 </Link>
                 <p>{room.description}</p>
                 <div className="network-room-tags">
@@ -1028,7 +1035,9 @@ export function SharedRoom({
             <ArrowLeft size={18} />
           </Link>
           <div className="room-bar-title">
-            <h1>{room.name}</h1>
+            <h1>
+              <EmojiText text={room.name} />
+            </h1>
             {room.description && <p>{room.description}</p>}
           </div>
           <div className="room-bar-meta">
@@ -1364,13 +1373,15 @@ export function SharedRoom({
                           {avatarOf(message.sender_id)}
                           <div className="message-content">
                             <div className="message-meta">
-                              <strong>{nameOf(message.sender_id)}</strong>
+                              <strong>
+                                <EmojiText text={nameOf(message.sender_id)} />
+                              </strong>
                               {isBot(message.sender_id) && (
                                 <span
                                   className="message-role role-bot"
                                   title={n.botMark}
                                 >
-                                  🤖 {n.botMark}
+                                  <Emoji char="🤖" label="" /> {n.botMark}
                                 </span>
                               )}
                               {(role === "owner" || role === "moderator") && (
@@ -1572,9 +1583,13 @@ export function SharedRoom({
                             )}
                           </strong>
                           <small className={`member-role role-${member.role}`}>
-                            {isBot(member.user_id)
-                              ? `🤖 ${n.botMark}`
-                              : n[member.role]}
+                            {isBot(member.user_id) ? (
+                              <>
+                                <Emoji char="🤖" label="" /> {n.botMark}
+                              </>
+                            ) : (
+                              n[member.role]
+                            )}
                           </small>
                         </span>
                       </span>
@@ -1691,7 +1706,11 @@ function SpoilerText({ text, label }: { text: string; label: string }) {
   return (
     <>
       {parts.map((part, index) =>
-        index % 2 ? <Spoiler key={index} text={part} label={label} /> : part,
+        index % 2 ? (
+          <Spoiler key={index} text={part} label={label} />
+        ) : (
+          <EmojiText key={index} text={part} />
+        ),
       )}
     </>
   );
@@ -1699,7 +1718,9 @@ function SpoilerText({ text, label }: { text: string; label: string }) {
 function Spoiler({ text, label }: { text: string; label: string }) {
   const [shown, setShown] = useState(false);
   return shown ? (
-    <span className="spoiler spoiler-shown">{text}</span>
+    <span className="spoiler spoiler-shown">
+      <EmojiText text={text} />
+    </span>
   ) : (
     <button
       type="button"

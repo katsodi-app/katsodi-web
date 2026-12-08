@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import collections from "../../src/data/music-collections.json";
+import { chooseLanguage } from "./language";
 
 // Multi-step provider SDK lifecycle checks include several readiness handshakes.
 test.setTimeout(120_000);
@@ -128,7 +129,7 @@ test("trending player persists through music navigation and search has one outli
     "data-persistence-check",
     "same-node",
   );
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(dock.getByRole("button", { name: "Next track" })).toBeVisible();
   await page.screenshot({
     path: `.local/music-player-navigation-${info.project.name}.png`,

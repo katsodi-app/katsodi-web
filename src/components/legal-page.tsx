@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FileText } from "lucide-react";
 import type { LegalDoc, LegalSlug } from "@/content/legal/types";
+import { contentLocale, type Locale } from "@/lib/i18n";
 import { useWorkspace } from "./workspace-provider";
 
 /** What the client frame needs: everything but the section bodies. */
@@ -20,7 +21,7 @@ export const legalOrder: LegalSlug[] = [
   "about",
 ];
 
-const formatDate = (iso: string, locale: "ru" | "en") =>
+const formatDate = (iso: string, locale: Locale) =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: "long",
     timeZone: "UTC",
@@ -43,12 +44,14 @@ export function LegalPage({
   russian: { doc: LegalFrame; children: ReactNode };
 }) {
   const { t, locale } = useWorkspace();
-  const doc = locale === "ru" ? russian.doc : englishDoc;
-  const children = locale === "ru" ? russian.children : englishChildren;
+  // Polish readers get the English text inside the Polish interface.
+  const text = contentLocale(locale);
+  const doc = text === "ru" ? russian.doc : englishDoc;
+  const children = text === "ru" ? russian.children : englishChildren;
   const l = t.legal;
   const showToc = doc.sections.length > 4;
   return (
-    <article className="legal-page" lang={locale}>
+    <article className="legal-page" lang={text}>
       <header className="legal-hero">
         <p className="eyebrow" lang={locale}>
           <FileText size={14} aria-hidden="true" />

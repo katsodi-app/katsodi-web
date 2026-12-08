@@ -35,6 +35,7 @@ import {
 } from "./fandom-connections";
 import { BackendNotice } from "./account-forms";
 import { localBotName } from "@/lib/bot-names";
+import { EmojiText } from "./emoji";
 
 export function FriendsPage() {
   const { t } = useWorkspace();
@@ -265,7 +266,10 @@ function ProfileTime({ profile }: { profile: PublicProfile }) {
   if (!stats) return null;
   const time = (minutes: number) => formatDuration(minutes, locale);
   return (
-    <section className="brand-surface profile-time" aria-labelledby="profile-time-title">
+    <section
+      className="brand-surface profile-time"
+      aria-labelledby="profile-time-title"
+    >
       <h2 className="section-index" id="profile-time-title">
         {pm.statsTitle}
       </h2>
@@ -313,7 +317,10 @@ function ProfileFriends({ friends }: { friends: FriendWithTime[] }) {
   const { t, locale } = useWorkspace();
   const pm = t.profileMedia;
   return (
-    <section className="brand-surface profile-friends" aria-labelledby="profile-friends-title">
+    <section
+      className="brand-surface profile-friends"
+      aria-labelledby="profile-friends-title"
+    >
       <h2 className="section-index" id="profile-friends-title">
         {pm.friendsTime}
         <span className="profile-fandom-count">{friends.length}</span>
@@ -331,10 +338,15 @@ function ProfileFriends({ friends }: { friends: FriendWithTime[] }) {
                   version={friend.version}
                 />
                 <span>
-                  <strong>{friend.display_name}</strong>
+                  <strong>
+                    <EmojiText text={friend.display_name} />
+                  </strong>
                   <small>
                     {friend.seconds >= 60
-                      ? pm.together.replace("{time}", formatDuration(friend.seconds / 60, locale))
+                      ? pm.together.replace(
+                          "{time}",
+                          formatDuration(friend.seconds / 60, locale),
+                        )
                       : pm.notTogetherYet}
                   </small>
                 </span>
@@ -408,8 +420,12 @@ export function ProfilePage({
         const item = fandoms.find((f) => f.id === row.id);
         return item ? [{ ...item, minutes: row.minutes }] : [];
       });
-  const shownFandoms: { id: string; name: string; category: Category; minutes?: number }[] =
-    favourites.length ? favourites : watched;
+  const shownFandoms: {
+    id: string;
+    name: string;
+    category: Category;
+    minutes?: number;
+  }[] = favourites.length ? favourites : watched;
   return (
     <article className="profile-page">
       <ProfileHeader
@@ -424,7 +440,9 @@ export function ProfilePage({
         name={profile.display_name}
       >
         <div className="profile-identity">
-          <h1>{profile.display_name}</h1>
+          <h1>
+            <EmojiText text={profile.display_name} />
+          </h1>
           <p>
             @{profile.username}
             {joined && (
@@ -478,7 +496,9 @@ export function ProfilePage({
         )}
       </section>
       <ProfileTime profile={profile} />
-      {profile.self && profile.friends && <ProfileFriends friends={profile.friends} />}
+      {profile.self && profile.friends && (
+        <ProfileFriends friends={profile.friends} />
+      )}
       {profile.progress && <ProfileProgress progress={profile.progress} />}
       <div className="page-intro-actions">
         <Link href="/network" className="button button-primary">

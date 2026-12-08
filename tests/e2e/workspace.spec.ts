@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedLocalRooms } from "./local-rooms";
+import { chooseLanguage } from "./language";
 test("switches language, persists it, and has no horizontal overflow", async ({
   page,
 }, testInfo) => {
@@ -15,7 +16,7 @@ test("switches language, persists it, and has no horizontal overflow", async ({
     path: `.local/katsodi-${testInfo.project.name}.png`,
     fullPage: true,
   });
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     page.getByRole("heading", { name: "What are we watching?" }),
   ).toBeVisible();

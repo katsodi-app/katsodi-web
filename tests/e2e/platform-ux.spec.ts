@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { localVideoRoom, seedLocalRooms } from "./local-rooms";
+import { chooseLanguage } from "./language";
 
 test("quick search finds real music, updates query and opens the selected track", async ({
   page,
@@ -108,7 +109,7 @@ test("home music destinations and query links work in both locales", async ({
   await expect(
     section.getByRole("link", { name: "Открыть музыку" }),
   ).toHaveAttribute("href", "/music");
-  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await chooseLanguage(page, "English");
   await expect(
     section.getByRole("link", { name: "Explore music" }),
   ).toBeVisible();

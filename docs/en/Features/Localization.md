@@ -3,7 +3,7 @@ title: "Localization"
 type: feature
 status: local-ready
 created: 2026-11-01
-updated: 2026-11-01
+updated: 2026-12-08
 tags: [katsodi/feature]
 ---
 
@@ -13,46 +13,47 @@ tags: [katsodi/feature]
 
 ## Purpose
 
-Russian and English UI.
+English, Russian and Polish interface on the website and in every app (Windows, Linux, Android, iOS).
 
 ## Users and roles
 
-Local prototype visitors. Server roles are not connected yet.
+Any visitor or app user. The choice is stored on the device.
 
 ## User journeys
 
-Switch RU/EN in the header or settings; selection survives reload. All functional text and errors are in typed dictionaries. User-provided titles are not translated.
+Open the language menu (the flag and chevron in the website header, the Language card in app settings) and pick a language: each has its flag and its own name — 🇺🇸 English, 🇷🇺 Русский, 🇵🇱 Polski — with a check mark on the current one. The choice survives a reload. User-provided titles are not translated.
 
 ## Behavior
 
-Works locally without promising a shared session. Russian and English have equal support.
+Every interface string exists in all three languages with the same keys and placeholders. Long texts — legal documents, Wikipedia fandom descriptions, documentation — exist in Russian and English; the Polish interface shows their English version (`contentLocale`) and formats dates in Polish. Room recommendations compare languages by script, so Polish ranks like English. On first launch the apps follow the system language (Russian, Polish, otherwise English).
 
 ## Interface and states
 
-Local-state loading, empty states, and validation/save errors. Visible focus and accessible labels.
+The language menu is a flag button with a chevron and a dropdown list with flags, names and a check mark; on the website it works with ↑/↓, Esc and Tab. Flags are [[docs/en/Features/Apple Emoji]] images, so they show on Windows too, where the system font draws no flags.
 
 ## Implementation
 
-All routes; src/lib/i18n.ts and WorkspaceProvider. No API/realtime; dependencies are React/Next and the local WorkspaceProvider.
+Website: `web/src/lib/i18n.ts` (`Locale`, `locales`, `languages`, `isLocale`, `contentLocale`), `LanguagePicker`, `WorkspaceProvider`. The apps receive the `native` section through `npm run native:export` (`strings.json` with ru, en and pl tables; Polish lines in the Linux `.desktop` file and AppStream data). Desktop: `Strings`, `Preferences`, `qml/controls/LanguagePicker.qml`; Android: `Language` (code, flag, name), `LanguagePicker`; iOS: `Language` and Polish plural forms (`Plural`).
 
 ## Data and access
 
-katsodi.locale and document.lang; RU by default. SSR currently serves Russian before hydration.
+`katsodi.locale` in the browser and the app settings; `document.lang` follows the choice. The server stores no language.
 
 ## Security and privacy
 
-LocalStorage does not protect data from other users of the same browser profile. React escapes user-provided text.
+LocalStorage does not protect data from other users of the same browser profile. User-provided text is escaped.
 
 ## Acceptance criteria
 
-Check both locales, matching keys and preference persistence.
+All three tables match in keys and placeholders (checked by `native:export` and the website, desktop, Android and iOS unit tests); choosing Polish switches the interface, legal texts stay English with Polish labels.
 
 ## Limitations and next steps
 
-The current implementation does not synchronize across devices. The server phase is described in Roadmap.
+Legal documents, fandom descriptions and documentation are not translated into Polish. The choice does not sync across devices.
 
 ## Related notes
 
 - [[docs/en/Home]]
 - [[docs/en/Architecture]]
 - [[docs/en/Roadmap]]
+- [[docs/en/Features/Apple Emoji]]

@@ -16,6 +16,7 @@ import {
 import { useWorkspace } from "./workspace-provider";
 import { RoomStage } from "./room-stage";
 import { Empty } from "./state-screens";
+import { EmojiText } from "./emoji";
 
 export function RoomScreen({ id }: { id: string }) {
   const { t, state, ready, setCurrentRoom } = useWorkspace();
@@ -55,7 +56,9 @@ export function RoomScreen({ id }: { id: string }) {
           <p className="eyebrow">
             {t.preview} · {t[room.visibility]}
           </p>
-          <h1>{room.name}</h1>
+          <h1>
+            <EmojiText text={room.name} />
+          </h1>
           <p>{room.description}</p>
         </div>
         <span className="pill">{t.local}</span>

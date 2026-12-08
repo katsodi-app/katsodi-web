@@ -57,7 +57,8 @@ async function answer(
   limitValue: unknown,
   device: TasteRecord | null,
 ) {
-  const locale = localeValue === "en" ? "en" : "ru";
+  // Rooms are matched by script: Polish (Latin) ranks like English.
+  const locale = localeValue === "en" || localeValue === "pl" ? "en" : "ru";
   const limit = Math.min(24, Math.max(1, Number(limitValue) || 12));
   const { client, user } = await currentAccount();
   if (!client) return nativeError("not_configured", requestId);

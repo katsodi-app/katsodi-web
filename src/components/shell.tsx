@@ -20,6 +20,7 @@ import {
   ListMusic,
 } from "lucide-react";
 import { useWorkspace } from "./workspace-provider";
+import { LanguagePicker } from "./language-picker";
 import { UserAvatar } from "./user-avatar";
 import { SiteFooter } from "./site-footer";
 import { DocumentTitle } from "./document-title";
@@ -47,8 +48,6 @@ export function Shell({
 }) {
   const {
     t,
-    locale,
-    setLocale,
     storageError,
     toggleSearch,
     searchOpen,
@@ -155,20 +154,7 @@ export function Shell({
               {t.network.backExplore}
               <ArrowUpRight size={16} />
             </Link>
-            <div className="language-switch" aria-label={t.language}>
-              <button
-                aria-pressed={locale === "ru"}
-                onClick={() => setLocale("ru")}
-              >
-                RU
-              </button>
-              <button
-                aria-pressed={locale === "en"}
-                onClick={() => setLocale("en")}
-              >
-                EN
-              </button>
-            </div>
+            <LanguagePicker />
           </div>
         </header>
         <DocumentTitle />
@@ -320,20 +306,7 @@ export function Shell({
                 version={identity?.version}
               />
             </Link>
-            <div className="language-switch" aria-label={t.language}>
-              <button
-                aria-pressed={locale === "ru"}
-                onClick={() => setLocale("ru")}
-              >
-                RU
-              </button>
-              <button
-                aria-pressed={locale === "en"}
-                onClick={() => setLocale("en")}
-              >
-                EN
-              </button>
-            </div>
+            <LanguagePicker />
             <Link
               className="button button-primary button-small"
               href={backendConfigured ? "/network/create" : "/rooms/create"}

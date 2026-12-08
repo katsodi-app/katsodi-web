@@ -15,6 +15,7 @@ import { ActionStatus } from "./account-forms";
 import { PageIntro } from "./page-design";
 import { useWorkspace } from "./workspace-provider";
 import { formatDuration } from "@/lib/time-format";
+import { EmojiText } from "./emoji";
 
 export type FriendPerson = {
   id: string;
@@ -72,7 +73,9 @@ function Person({
         version={person.version}
       />
       <Link href={`/profile/${person.username}`} className="friend-name">
-        <strong>{person.display_name}</strong>
+        <strong>
+          <EmojiText text={person.display_name} />
+        </strong>
         <span>
           @{person.username}
           {person.seconds !== undefined &&
