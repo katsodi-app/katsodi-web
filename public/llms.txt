@@ -1,0 +1,32 @@
+# Katsodi
+
+> Katsodi is an open-source (MIT) place to watch videos, listen to music and spend time together with friends: shared rooms with a synced player, chat, voice and screen sharing. The interface is available in Russian, English and Polish.
+
+Katsodi runs in the browser at https://katsodi.watch and as apps for Windows, Linux (beta) and Android (beta). Public rooms are listed under Shared rooms.
+
+## Main pages
+
+- [Home](https://katsodi.watch/): what Katsodi is, with music and fandoms to start from
+- [Project overview](https://katsodi.watch/overview): features, platforms and how Katsodi is built
+- [Shared rooms](https://katsodi.watch/network): public rooms you can join
+- [Fandoms](https://katsodi.watch/fandoms): anime, film, series, games, music and sport interests
+- [Music](https://katsodi.watch/music): a global chart of 150 tracks to listen to together
+
+## Apps
+
+- [Windows](https://github.com/katsodi-app/katsodi-desktop/releases/latest): installer for Windows
+- [Linux](https://github.com/katsodi-app/katsodi-linux/releases/latest): AppImage, beta
+- [Android](https://github.com/katsodi-app/katsodi-mobile-android/releases/latest): APK, beta
+
+## Source code
+
+- [Website](https://github.com/katsodi-app/katsodi-web)
+- [Organization](https://github.com/katsodi-app)
+
+## Policies
+
+- [About](https://katsodi.watch/about)
+- [Terms of use](https://katsodi.watch/terms)
+- [Privacy policy](https://katsodi.watch/privacy)
+- [Community guidelines](https://katsodi.watch/guidelines)
+- [Contact](https://katsodi.watch/contact)

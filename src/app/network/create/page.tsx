@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { currentAccount } from "@/lib/supabase/server";
 import { NetworkCreate } from "@/components/network-rooms";
+export const metadata: Metadata = pageMetadata({
+  path: "/network/create",
+  title: "Новая общая комната · Katsodi",
+  index: false,
+});
 export default async function Page({
   searchParams,
 }: {

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Caveat, Oswald } from "next/font/google";
 import { OverviewScreen } from "@/components/overview-screen";
+import { pageMetadata } from "@/lib/site";
 
 // Display faces for this page only (both OFL, both with Cyrillic). next/font
 // self-hosts them, so they load from Katsodi's own origin like Manrope.
@@ -17,11 +18,12 @@ const hand = Caveat({
   variable: "--font-hand",
 });
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/overview",
   title: "Katsodi — Обзор проекта / Project overview",
   description:
-    "Смотреть, слушать и общаться вместе: комнаты, музыка, фандомы и демонстрации. Открытый код. Watch, listen and spend time together — open source.",
-};
+    "Комнаты, музыка, фандомы и демонстрация экрана: всё, чтобы смотреть и слушать вместе. Открытый код. Watch together.",
+});
 export default function Page() {
   return (
     <div className={`${display.variable} ${hand.variable}`}>

@@ -67,7 +67,7 @@ export function LanguagePicker({ showName = false }: { showName?: boolean }) {
         title={t.language}
         onClick={() => setOpen((value) => !value)}
       >
-        <Emoji char={current.flag} label="" />
+        <Emoji char={current.flag} label="" eager />
         {showName && <span lang={current.locale}>{current.name}</span>}
         <ChevronDown size={15} aria-hidden />
       </button>

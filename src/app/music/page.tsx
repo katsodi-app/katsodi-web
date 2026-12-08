@@ -1,9 +1,15 @@
+import { pageMetadata } from "@/lib/site";
 import type { Metadata } from "next";
 import { MusicLibrary } from "@/components/music-library";
 import { musicLibraryData } from "@/lib/server/music-discovery";
 import { musicLibraryView } from "@/lib/music-library-view";
 
-export const metadata: Metadata = { title: "Music · Katsodi" };
+export const metadata: Metadata = pageMetadata({
+  path: "/music",
+  title: "Музыка Katsodi — чарт и совместное прослушивание",
+  description:
+    "Мировой чарт из 150 треков с поиском. Слушайте музыку вместе с друзьями в комнатах Katsodi: Spotify, YouTube, SoundCloud.",
+});
 
 export const dynamic = "force-dynamic";
 export default async function Page({

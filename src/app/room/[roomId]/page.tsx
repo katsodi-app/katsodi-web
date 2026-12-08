@@ -1,8 +1,24 @@
+import type { Metadata } from "next";
 import { RoomScreen } from "@/components/room-screen";
 import { roomSnapshot } from "@/lib/server/network-data";
 import { uuid } from "@/lib/server/contracts";
 import { SharedRoom } from "@/components/network-rooms";
 import { supabaseConfig } from "@/lib/supabase/config";
+import { pageMetadata } from "@/lib/site";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ roomId: string }>;
+}): Promise<Metadata> {
+  // Rooms are personal and short-lived: never indexed, and the shared
+  // preview does not reveal the room's title.
+  return pageMetadata({
+    path: `/room/${encodeURIComponent((await params).roomId)}`,
+    title: "Комната · Katsodi",
+    index: false,
+  });
+}
 export default async function Page({
   params,
   searchParams,

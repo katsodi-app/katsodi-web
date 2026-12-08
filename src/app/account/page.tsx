@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { currentAccount } from "@/lib/supabase/server";
 import { profileMediaState } from "@/lib/server/profile-media-state";
 import { claimDailyXp } from "@/lib/server/progression";
@@ -7,6 +9,11 @@ import {
   ProfileForm,
   type ProfileData,
 } from "@/components/account-forms";
+export const metadata: Metadata = pageMetadata({
+  path: "/account",
+  title: "Мой профиль · Katsodi",
+  index: false,
+});
 export default async function Page() {
   const { client, user, configured } = await currentAccount();
   if (!client || !user) return <AccountAccess configured={configured} />;

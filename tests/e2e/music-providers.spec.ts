@@ -76,6 +76,8 @@ test("Spotify controls and destructive YouTube switching remain usable across ta
   );
   await page.goto("/music");
   const rows = page.locator(".discovery-track-list > li");
+  await expect(rows).toHaveCount(50);
+  await page.getByRole("button", { name: "Показать все 150" }).click();
   await expect(rows).toHaveCount(150);
   expect(
     await rows.last().evaluate((el) => getComputedStyle(el).contentVisibility),

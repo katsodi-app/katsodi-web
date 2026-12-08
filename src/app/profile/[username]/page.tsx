@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { ProfilePage, type PublicProfile } from "@/components/community-pages";
 import { currentAccount } from "@/lib/supabase/server";
 import { profileMediaState } from "@/lib/server/profile-media-state";
@@ -8,6 +9,20 @@ import {
   loadProfile,
   usernamePattern,
 } from "@/lib/server/public-profile";
+import { pageMetadata } from "@/lib/site";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}): Promise<Metadata> {
+  // Profiles are visible to signed-in people only: never indexed.
+  return pageMetadata({
+    path: `/profile/${encodeURIComponent((await params).username)}`,
+    title: "Профиль · Katsodi",
+    index: false,
+  });
+}
 export default async function Page({
   params,
 }: {

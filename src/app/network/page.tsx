@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { currentAccount } from "@/lib/supabase/server";
 import { networkRoomRecord, type NetworkRoom } from "@/lib/server/network-data";
 import { NetworkCatalog } from "@/components/network-rooms";
@@ -5,6 +7,12 @@ import {
   recommendationInputs,
   type RecommendationInputs,
 } from "@/lib/server/recommendations";
+export const metadata: Metadata = pageMetadata({
+  path: "/network",
+  title: "Общие комнаты Katsodi — присоединяйтесь к людям",
+  description:
+    "Публичные комнаты Katsodi: смотрите кино, аниме и сериалы или слушайте музыку вместе с людьми. Общий плеер, чат и голос.",
+});
 export default async function Page() {
   const { client, user, configured } = await currentAccount();
   if (!client)

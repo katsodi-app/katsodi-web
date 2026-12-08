@@ -32,7 +32,13 @@ export function SiteFooter() {
     <footer className="site-footer kf" aria-label={c.footerLabel}>
       <div className="kf-main">
         <div className="kf-about">
-          <Link href="/overview" className="kf-brand">
+          <Link
+            href="/overview"
+            className="kf-brand"
+            // The header logo says "katsodi" too but opens Home; this one
+            // names where it goes.
+            aria-label={`katsodi: ${t.overview.footerLink}`}
+          >
             <FooterBrand />
           </Link>
           <p>{c.footerIntro}</p>

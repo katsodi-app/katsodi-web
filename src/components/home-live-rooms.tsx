@@ -1,5 +1,5 @@
 "use client";
-import { use } from "react";
+import { use, useId } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { LiveRooms } from "@/lib/server/live-rooms";
@@ -7,11 +7,15 @@ import { fandoms } from "@/lib/fandoms";
 import { useWorkspace } from "./workspace-provider";
 import { Cover, roomPaletteStyle } from "./room-card";
 
-function Heading() {
+/**
+ * The shelf heading. The loading shelf and the finished one are both in the
+ * streamed HTML for a moment, so each passes its own id.
+ */
+function Heading({ id }: { id: string }) {
   const { t } = useWorkspace();
   return (
     <div className="section-heading">
-      <h2 id="home-live-title">{t.network.catalog}</h2>
+      <h2 id={id}>{t.network.catalog}</h2>
       <Link className="text-link" href="/network">
         {t.seeAll}
         <ArrowRight size={17} />
@@ -23,9 +27,11 @@ function Heading() {
 /** Shown while the rooms stream in: the same shelf, without content. */
 export function HomeLiveRoomsLoading() {
   const { t } = useWorkspace();
+  // Same tree position as the finished shelf, so useId alone would repeat.
+  const headingId = `${useId()}loading`;
   return (
-    <section className="home-live" aria-labelledby="home-live-title">
-      <Heading />
+    <section className="home-live" aria-labelledby={headingId}>
+      <Heading id={headingId} />
       <p className="sr-only" role="status">
         {t.loading}
       </p>
@@ -47,6 +53,7 @@ export function HomeLiveRoomsLoading() {
 export function HomeLiveRooms({ data }: { data: Promise<LiveRooms> }) {
   const result = use(data);
   const { t } = useWorkspace();
+  const headingId = useId();
   const n = t.network;
   // Without a server Home keeps only this device's drafts; the banner says so.
   if (result.status === "unconfigured") return null;
@@ -60,8 +67,8 @@ export function HomeLiveRooms({ data }: { data: Promise<LiveRooms> }) {
         )
       : [];
   return (
-    <section className="home-live" aria-labelledby="home-live-title">
-      <Heading />
+    <section className="home-live" aria-labelledby={headingId}>
+      <Heading id={headingId} />
       {result.status === "error" ? (
         <p className="home-live-note" role="status">
           {n.backendError}{" "}

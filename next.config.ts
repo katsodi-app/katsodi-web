@@ -92,9 +92,16 @@ const config: NextConfig = {
           // is unaffected; on the HTTPS domain it pins later visits to HTTPS.
           {
             key: "Strict-Transport-Security",
-            // No includeSubDomains: other subdomains of the final domain are
-            // outside this app and may still need plain http.
-            value: "max-age=31536000",
+            // includeSubDomains: every katsodi.watch host is served over
+            // HTTPS. No preload: that token lets anyone submit the domain to
+            // the browsers' built-in list, which takes months to undo.
+            value: "max-age=31536000; includeSubDomains",
+          },
+          {
+            // Pages that open this one get no handle on its window; popups it
+            // opens itself (sign-in, players) keep theirs.
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin-allow-popups",
           },
           {
             key: "Permissions-Policy",
@@ -119,6 +126,27 @@ const config: NextConfig = {
         // Static artwork changes rarely; file names are not content-hashed,
         // so cache for a day and revalidate in the background for a week.
         source: "/images/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        // The Apple emoji artwork (public/emoji/apple): named by code point,
+        // and changed only when the whole set is regenerated; cache a week.
+        source: "/emoji/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=604800, stale-while-revalidate=2592000",
+          },
+        ],
+      },
+      {
+        // The social preview card (public/og), fetched by link previews.
+        source: "/og/:path*",
         headers: [
           {
             key: "Cache-Control",

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { FriendsPage } from "@/components/community-pages";
 import {
   FriendsWorkspace,
@@ -7,6 +9,11 @@ import { FriendsSignIn } from "@/components/friends-sign-in";
 import { currentAccount } from "@/lib/supabase/server";
 import { claimDailyXp } from "@/lib/server/progression";
 import { loadFriendTime } from "@/lib/server/public-profile";
+export const metadata: Metadata = pageMetadata({
+  path: "/friends",
+  title: "Друзья · Katsodi",
+  index: false,
+});
 export default async function Page() {
   const { client, user } = await currentAccount();
   // No backend: the design-only page explains that the service is coming.

@@ -11,6 +11,9 @@ import { useLocale } from "./workspace-provider";
 import { useMusicPlayer } from "./music-player-provider";
 import type { MusicLibraryView } from "@/lib/music-library-view";
 
+/** Rows shown before "Show all"; a chart lists up to 150. */
+const FIRST_ROWS = 50;
+
 export function MusicLibrary({
   chart,
   charts,
@@ -29,6 +32,9 @@ export function MusicLibrary({
       : "all-time",
   );
   const [query, setQuery] = useState(initialQuery);
+  // The first rows only until asked: all 150 rows made the page's HTML over
+  // 500 KB and its DOM over 4,000 nodes. A search always shows every match.
+  const [expanded, setExpanded] = useState(false);
   const curated =
     selected === "soundcloud"
       ? collections.popular
@@ -200,7 +206,10 @@ export function MusicLibrary({
               <ol
                 className={`discovery-track-list ${selected === "all-time" ? "chart-list" : ""}`}
               >
-                {filtered.map((track) => (
+                {(expanded || query.trim()
+                  ? filtered
+                  : filtered.slice(0, FIRST_ROWS)
+                ).map((track) => (
                   <li
                     key={track.id}
                     data-playing={currentId === track.id ? "true" : undefined}
@@ -262,6 +271,15 @@ export function MusicLibrary({
                   </li>
                 ))}
               </ol>
+              {!expanded && !query.trim() && filtered.length > FIRST_ROWS && (
+                <button
+                  type="button"
+                  className="button button-secondary chart-show-all"
+                  onClick={() => setExpanded(true)}
+                >
+                  {t.musicChart.showAll.replace("{n}", String(filtered.length))}
+                </button>
+              )}
               {!filtered.length && (
                 <p className="chart-empty">{t.musicChart.empty}</p>
               )}

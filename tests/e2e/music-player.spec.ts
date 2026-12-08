@@ -39,7 +39,8 @@ test("SoundCloud player controls, ordered finish, previous/next and volume work"
   await page.goto("/music");
   await page.getByRole("button", { name: /^SoundCloud/ }).click();
   const rows = page.locator(".discovery-track-list > li");
-  await expect(rows).toHaveCount(100);
+  // The first 50 of the 100 tracks, until "Show all".
+  await expect(rows).toHaveCount(50);
   await rows.first().getByRole("button").first().click();
   const dock = page.getByRole("complementary", { name: "Музыкальный плеер" });
   await expect(dock).toContainText(collections.popular.tracks[0].title);

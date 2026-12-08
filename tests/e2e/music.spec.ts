@@ -25,22 +25,23 @@ test("music actions restore language and room context and react when the dock is
   }, roomId);
   await page.goto("/music");
   const actions = page.locator(".chart-list .listen-room-action");
+  // The chart shows its first 50 rows until "Show all".
   await expect(
     actions.getByRole("button", { name: /^Listen in Room:/ }),
-  ).toHaveCount(150);
-  await expect(actions.locator('input[name="room"]')).toHaveCount(150);
+  ).toHaveCount(50);
+  await expect(actions.locator('input[name="room"]')).toHaveCount(50);
   await expect(actions.first().locator('input[name="room"]')).toHaveValue(
     roomId,
   );
   await chooseLanguage(page, "Русский");
   await expect(
     actions.getByRole("button", { name: /^Слушать в комнате:/ }),
-  ).toHaveCount(150);
+  ).toHaveCount(50);
   await page.getByRole("button", { name: "Скрыть панель комнаты" }).click();
   await expect(actions.locator('input[name="room"]')).toHaveCount(0);
   await expect(
     actions.getByRole("button", { name: /^Слушать в комнате:/ }),
-  ).toHaveCount(150);
+  ).toHaveCount(50);
 });
 
 test("music discovery distinguishes global charts, source limits and room actions", async ({
@@ -52,10 +53,13 @@ test("music discovery distinguishes global charts, source limits and room action
   ).toBeVisible();
   await expect(
     page.locator(".chart-list .listen-room-action button"),
-  ).toHaveCount(150);
+  ).toHaveCount(50);
   await page.getByRole("button", { name: /^Spotify\s*150$/ }).click();
+  await expect(page.locator(".discovery-track-list > li")).toHaveCount(50);
+  await page.getByRole("button", { name: "Показать все 150" }).click();
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(150);
   await expect(page.locator(".chart-source-panel")).toContainText("Весь мир");
+  // "Show all" stays on after a source switch.
   await page.getByRole("button", { name: /^YouTube\s*150$/ }).click();
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(150);
   await expect(
@@ -104,6 +108,11 @@ test("the Top 150 lists every track and filters by title or artist", async ({
     page.getByRole("heading", { level: 1, name: /Больше всего прослушиваний/ }),
   ).toBeVisible();
   const rows = page.locator(".chart-list > li");
+  // The first 50 rows, then every track behind "Show all".
+  await expect(rows).toHaveCount(50);
+  await page
+    .getByRole("button", { name: `Показать все ${musicTracks.length}` })
+    .click();
   await expect(rows).toHaveCount(musicTracks.length);
   await expect(rows.first()).toContainText(first.title);
   await expect(rows.first().locator("img")).toHaveAttribute("src", first.thumb);

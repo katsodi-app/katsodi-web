@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { currentAccount } from "@/lib/supabase/server";
 import { ProfileForm, type ProfileData } from "@/components/account-forms";
 import { OnboardingWelcome } from "@/components/community-pages";
+export const metadata: Metadata = pageMetadata({
+  path: "/onboarding",
+  title: "Добро пожаловать · Katsodi",
+  index: false,
+});
 export default async function Page() {
   const { client, user, configured } = await currentAccount();
   if (!client || !user) return <OnboardingWelcome configured={configured} />;

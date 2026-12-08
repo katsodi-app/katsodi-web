@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import { CreateRoom } from "@/components/create-room";
+export const metadata: Metadata = pageMetadata({
+  path: "/rooms/create",
+  title: "Новая комната · Katsodi",
+  index: false,
+});
 export default async function Page({
   searchParams,
 }: {

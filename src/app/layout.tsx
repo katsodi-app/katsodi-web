@@ -9,6 +9,8 @@ import { supabaseConfig } from "@/lib/supabase/config";
 import { consentBootstrap } from "@/lib/consent-bootstrap";
 import { resourceBootstrap } from "@/lib/platform/performance-policy";
 import { PlatformRuntime } from "@/components/platform-runtime";
+import { PageBreadcrumbs } from "@/components/structured-data";
+import { SITE_NAME, SITE_TITLE, SITE_URL, pageMetadata } from "@/lib/site";
 import "./fonts.css";
 import "./globals.css";
 import "./brand.css";
@@ -23,9 +25,12 @@ import "./room-studio.css";
 import "./overview.css";
 import "./site-footer.css";
 export const metadata: Metadata = {
-  title: "Katsodi — Better together",
-  description:
-    "Собирайтесь с друзьями, чтобы вместе смотреть и слушать. Watch, listen, and spend time together.",
+  // Relative canonical, Open Graph and image URLs resolve against this.
+  metadataBase: new URL(SITE_URL),
+  // The default title and preview; every route adds its own canonical
+  // address through pageMetadata (src/lib/site.ts).
+  ...pageMetadata({ title: SITE_TITLE }),
+  applicationName: SITE_NAME,
   // Installable web app (src/app/manifest.ts); iOS reads these instead.
   appleWebApp: { capable: true, title: "Katsodi", statusBarStyle: "default" },
   // The header logo (AudioLines) on the Obsidian canvas. favicon.ico is
@@ -56,6 +61,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: resourceBootstrap }} />
       </head>
       <body>
+        <PageBreadcrumbs />
         <PlatformRuntime />
         <ThemeProvider>
           <WorkspaceProvider>

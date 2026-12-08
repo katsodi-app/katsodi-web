@@ -1819,6 +1819,10 @@
 .chart-empty {
   padding: 24px;
 }
+.chart-show-all {
+  display: flex;
+  margin: 18px auto 0;
+}
 .music-hero {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);

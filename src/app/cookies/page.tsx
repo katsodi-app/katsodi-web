@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { LegalDocument } from "@/components/legal-sections";
 import { legalDoc } from "@/content/legal";
+import { pageMetadata } from "@/lib/site";
 
 const doc = legalDoc("cookies");
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/cookies",
   title: `${doc.title} · Katsodi`,
   description: doc.summary,
-};
+});
 
 export default function Page() {
   return <LegalDocument doc={doc} />;

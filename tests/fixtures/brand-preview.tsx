@@ -58,7 +58,7 @@ const requests = [
 ];
 import ErrorPage from "../../src/app/error";
 import { LanguagePicker } from "../../src/components/language-picker";
-import Loading from "../../src/app/loading";
+import Loading from "../../src/components/route-loading";
 declare global {
   interface Window {
     __brandMode: string;
