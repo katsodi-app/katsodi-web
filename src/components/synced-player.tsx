@@ -7,9 +7,13 @@ import {
   catchUpRate,
   drifted,
   expectedPosition,
-  FIX_GAP_MS,
+  fixGap,
   nextLead,
+  REVERT_GAP_MS,
+  seekAway,
   seekJump,
+  SETTLE_MS,
+  SLOW_LOAD_MS,
   type PlaybackState,
 } from "@/lib/playback";
 import {
@@ -33,9 +37,12 @@ const SUPPRESS_MS = 2500;
  *   end, and a play or pause the room does not have yet are published.
  * - Everyone follows (hosts too: a host's device that buffered catches up
  *   rather than pulling the room back): re-synced on every new state; further
- *   than DRIFT_TOLERANCE seconds off, a seek aimed ahead by the learned lead;
- *   closer, a slightly faster or slower speed where the player has one. A
- *   member's own play or pause is undone.
+ *   than DRIFT_TOLERANCE (3 s) off, a seek aimed ahead by the learned lead,
+ *   the wait between seeks growing while they do not help; closer, the gap
+ *   stays (or a slightly faster or slower speed where the player has one).
+ *   A host's jump that lands where the room is (its own catch-up seek) is
+ *   not published. A member's own play, pause or seek is undone, also right
+ *   after a sync.
  * Autoplay that the browser blocks becomes an explicit "join" button rather
  * than a silent stall. Nothing here sends audio or video anywhere.
  */
@@ -108,6 +115,17 @@ export function SyncedPlayer({
   const [live, setLive] = useState(false);
   // TikTok's player reported it cannot play this video here (onPlayerError).
   const [refused, setRefused] = useState(false);
+  // Loads the player again from scratch (one that hangs): a new frame.
+  const [attempt, setAttempt] = useState(0);
+  // Still loading after SLOW_LOAD_MS: offer to load again and support.
+  const loadKey = `${frameSrc}#${attempt}`;
+  const [slowFor, setSlowFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (ready) return;
+    const timer = window.setTimeout(() => setSlowFor(loadKey), SLOW_LOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready, loadKey]);
+  const slow = !ready && slowFor === loadKey;
   // Latest props for handlers registered once.
   const latest = useRef({
     playback,
@@ -140,6 +158,21 @@ export function SyncedPlayer({
   const lead = useRef(0);
   const measureLead = useRef(false);
   const lastFix = useRef(-Infinity);
+  // Catch-up seeks in a row that left the player out of reach.
+  const misses = useRef(0);
+  const lastRevert = useRef(-Infinity);
+  // The play or pause this client last asked its player for, and whether the
+  // player has been seen in it since: a change after that is the person's own.
+  const commanded = useRef<{ play: boolean; at: number } | null>(null);
+  const reached = useRef(false);
+  const command = (play: boolean) => {
+    commanded.current = { play, at: performance.now() };
+    reached.current = false;
+  };
+  const ownChange = (playing: boolean) =>
+    reached.current &&
+    commanded.current !== null &&
+    commanded.current.play !== playing;
   const rate = useRef(1);
   const setRate = (value: number) => {
     if (value === rate.current) return;
@@ -196,7 +229,8 @@ export function SyncedPlayer({
     const expected = expectedPosition(state, performance.now() - at);
     const playing = target.playing();
     // A live stream has no shared position: play and pause only.
-    const needsSeek = !target.live?.() && drifted(current, expected);
+    const needsSeek =
+      !target.live?.() && drifted(current, expected, state.state === "paused");
     const needsState = (state.state === "playing") !== playing;
     if (!force && !needsSeek && !needsState) return;
     setRate(1);
@@ -205,6 +239,7 @@ export function SyncedPlayer({
     // call returns; suppressing then would swallow the host's next seek.
     if (!needsSeek && !needsState) return;
     suppressUntil.current = Date.now() + SUPPRESS_MS;
+    command(state.state === "playing");
     if (needsSeek) {
       const ahead = state.state === "playing" ? lead.current : 0;
       measureLead.current = state.state === "playing";
@@ -227,8 +262,19 @@ export function SyncedPlayer({
       if (event === "error" && kind === "stream") setBroken(true);
       if (event === "error" && kind === "tiktok") setRefused(true);
       if (event === "play") setBlocked(false);
-      if (!latest.current.canControl || Date.now() < suppressUntil.current)
+      // A play or pause after the player had reached what this client asked
+      // for is the person's own, even right after a catch-up seek.
+      const own =
+        (event === "play" || event === "pause") && ownChange(event === "play");
+      if (
+        !latest.current.canControl ||
+        (Date.now() < suppressUntil.current && !own)
+      )
         return;
+      if (event === "play" || event === "pause") {
+        commanded.current = { play: event === "play", at: performance.now() };
+        reached.current = true;
+      }
       // The event itself is published below. Sample the player now, so the
       // timer measures later seeks from here and does not publish this same
       // change a second time.
@@ -248,8 +294,15 @@ export function SyncedPlayer({
       else if (event === "ended") {
         void publish("paused");
         latest.current.onEnded?.();
-      } else if (event === "seek")
-        void publish(player.current?.playing() ? "playing" : "paused");
+      } else if (event === "seek" && sampled) {
+        // Only a seek away from where the room is: this client's own
+        // catch-up seek can finish after the suppression.
+        void sampled.time().then((position) => {
+          const { playback: state, receivedAt } = latest.current;
+          if (seekAway(position, state, performance.now() - receivedAt))
+            void publish(sampled.playing() ? "playing" : "paused");
+        });
+      }
     };
     createAdapter(kind, frame.current, onEvent, {
       src,
@@ -274,7 +327,7 @@ export function SyncedPlayer({
     };
     // publish/follow read refs only; the adapter is created once per iframe
     // (a stream also once per link, which the stream page receives by message).
-  }, [kind, frameSrc, src]);
+  }, [kind, frameSrc, src, attempt]);
 
   // Apply each new server state (another host's action, or the host's own
   // state from a previous visit).
@@ -300,14 +353,17 @@ export function SyncedPlayer({
       const playing = target.playing();
       const last = lastSample.current;
       lastSample.current = { position, at, playing };
-      if (Date.now() < suppressUntil.current) return;
+      const changed = !!last && last.playing !== playing;
+      // A member's play or pause after the player had reached the room's state
+      // is undone even right after a sync.
+      const own = changed && ownChange(playing);
+      const asked = commanded.current;
+      if (asked && asked.play === playing && at - asked.at >= SETTLE_MS)
+        reached.current = true;
+      if (Date.now() < suppressUntil.current && !own) return;
       const { playback: state, receivedAt, canControl } = latest.current;
-      if (
-        canControl &&
-        last &&
-        !target.live?.() &&
-        seekJump(last, position, at)
-      ) {
+      const jumped = !!last && !target.live?.() && seekJump(last, position, at);
+      if (canControl && jumped && seekAway(position, state, at - receivedAt)) {
         void publish(playing ? "playing" : "paused");
         return;
       }
@@ -317,24 +373,47 @@ export function SyncedPlayer({
       const roomPlaying = state.state === "playing";
       if (roomPlaying !== playing) {
         // A member's own play or pause comes back; a host's was published.
-        if (!canControl) await follow(true);
+        if (
+          !canControl &&
+          (changed || at - lastRevert.current >= REVERT_GAP_MS)
+        ) {
+          lastRevert.current = at;
+          await follow(true);
+        }
         return;
       }
-      if (!roomPlaying || target.live?.()) return;
-      const drift = expectedPosition(state, at - receivedAt) - position;
+      if (target.live?.()) return;
+      const expected = expectedPosition(state, at - receivedAt);
+      if (!roomPlaying) {
+        // A member's seek while the room is paused goes back to its frame.
+        if (!canControl && jumped && drifted(position, expected, true)) {
+          suppressUntil.current = Date.now() + SUPPRESS_MS;
+          target.seek(expected);
+        }
+        return;
+      }
+      const drift = expected - position;
       if (measureLead.current) {
+        // The first sample after a seek: what it missed by, and whether it helped.
         measureLead.current = false;
         lead.current = nextLead(lead.current, drift);
+        misses.current = drifted(position, expected) ? misses.current + 1 : 0;
       }
-      if (drifted(position, position + drift)) {
-        if (at - lastFix.current < FIX_GAP_MS) return;
+      if (drifted(position, expected)) {
+        // A member who moved the player away comes back at once; otherwise
+        // seeks wait, longer after each one that did not help.
+        const memberSeek = !canControl && jumped;
+        if (!memberSeek && at - lastFix.current < fixGap(misses.current))
+          return;
         lastFix.current = at;
         suppressUntil.current = Date.now() + SUPPRESS_MS;
+        command(true);
         measureLead.current = true;
         setRate(1);
-        target.seek(position + drift + lead.current);
+        target.seek(expected + lead.current);
         return;
       }
+      if (Math.abs(drift) <= 1) misses.current = 0;
       setRate(catchUpRate(drift, rate.current));
     }, 500);
     return () => window.clearInterval(timer);
@@ -350,6 +429,7 @@ export function SyncedPlayer({
           (kind === "stream" ? (
             // Opaque origin: the stream page reaches nothing of Katsodi.
             <iframe
+              key={attempt}
               ref={frame}
               src={frameSrc}
               title={p.streamFrameTitle}
@@ -360,6 +440,7 @@ export function SyncedPlayer({
             />
           ) : (
             <iframe
+              key={attempt}
               ref={frame}
               src={frameSrc}
               title={p.frameTitle}
@@ -417,6 +498,31 @@ export function SyncedPlayer({
         <p className="sync-error" role="alert">
           {p.syncFailed}
         </p>
+      )}
+      {slow && !failed && !broken && !refused && (
+        <div className="sync-slow" role="status">
+          <p>{p.slowLoad}</p>
+          <div className="sync-slow-actions">
+            <button
+              type="button"
+              className="button button-primary button-small"
+              onClick={() => {
+                setReady(false);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {p.slowLoadRetry}
+            </button>
+            <a
+              className="button button-secondary button-small"
+              href="/contact"
+              target="_blank"
+              rel="noopener"
+            >
+              {p.slowLoadSupport}
+            </a>
+          </div>
+        </div>
       )}
     </>
   );

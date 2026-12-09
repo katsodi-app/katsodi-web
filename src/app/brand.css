@@ -1641,6 +1641,24 @@
 .room-player .sync-error {
   color: var(--danger);
 }
+.room-player .sync-slow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 22px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.room-player .sync-slow p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.room-player .sync-slow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .room-player > footer {
   display: block;
   margin-top: 0;

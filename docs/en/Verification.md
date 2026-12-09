@@ -2,6 +2,29 @@
 
 > English · [[docs/Verification|Russian original]]
 
+## Less room polling (Vercel CPU), 2026-12-09
+
+Scope: [[docs/en/Features/Room Chat]]. Prompted by Fluid Active CPU at 3 h 17 min of 4 h on Hobby over 30 days.
+
+- Migration 3300 checked in PGlite: the occupancy ping no longer signals; joining, leaving the page, coming back and a role change do. Without the migration the same test fails (the ping signalled). Signal and presence tests: 14/14.
+- npm run lint, typecheck, NEXT_DIST_DIR=.next-audit npm run build passed; docs:check passed.
+- npm run unit: 598/599 while Android was building; the failing platform.test.ts (offline page freshness, 5 s timeout) passed alone, 11/11.
+- npm run e2e tests/e2e/chat-design.spec.ts (desktop and mobile): 146 passed, 4 skipped by the suite (voice, sync, polling).
+- Android: testDebugUnitTest BUILD SUCCESSFUL, RoomPollTest 2/2. Windows: native:build and native:test passed.
+- Not measured: the actual CPU drop on Vercel (visible in Observability a few days after deploying and applying the migration).
+
+## Shared player: no stutter, pause, member rights, slow-load hint, 2026-12-09
+
+Scope: [[docs/en/Features/Unified Room]]. Prompted by two screen recordings: YouTube and VK Video jittered around the shared timeline, a host's pause did not reach the room, and a member without control could keep watching locally.
+
+- npm run lint (0 errors), npm run typecheck, NEXT_DIST_DIR=.next-audit npm run build passed; the next-env.d.ts/tsconfig.json side effects were reverted.
+- npm run docs:check passed.
+- npm run unit: **594/594**, 92 files (3 s / 1 s paused tolerance, catchUpRate for 1–3 s, fixGap 8→60 s, seekAway).
+- npm run e2e tests/e2e/chat-design.spec.ts (desktop and mobile): **146 passed**, 4 skipped by the suite itself. New: a member 2 s off the room is not re-seeked, and their own seek comes back at once; a member's pause right after a sync is undone; a host's pause right after a sync is published; a hanging player offers "Load again" (a new frame) and support after 10 s. The room fixture now returns the position as of the request, like get_room_playback. The sync tests also ran twice in a row: 48/48.
+- Android: ./gradlew testDebugUnitTest: BUILD SUCCESSFUL, all tests passed, TimelineTest **17/17**.
+- Windows: npm run native:build, npm run native:test: the build succeeded and core passed. There are no separate C++ tests for the new PlayerController rules; the behaviour mirrors the tested Android and web code.
+- Not checked: live YouTube and VK Video on two real devices.
+
 ## Unified room: sync, volume, search elsewhere, phone, 2026-12-06 (evening)
 
 Scope: [[docs/en/Features/Unified Room]].

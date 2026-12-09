@@ -64,7 +64,12 @@ import { RoomServices } from "./room-services";
 import { KIcon, type IconName } from "./icons/k-icon";
 import { isStickerId } from "@/lib/chat-media";
 import * as Tabs from "@radix-ui/react-tabs";
-import { mergeRoomSnapshot, nearBottom } from "@/lib/room-sync";
+import {
+  mergeRoomSnapshot,
+  nearBottom,
+  roomPollDelay,
+  roomSignature,
+} from "@/lib/room-sync";
 import { useRoomSignal } from "@/lib/room-signal";
 import { pingRoomPresence } from "@/lib/server/progression-actions";
 import { PageIntro, StatePanel } from "./page-design";
@@ -794,6 +799,10 @@ export function SharedRoom({
     let stopped = false;
     let inFlight = false;
     let again = false;
+    // Polls in a row that brought nothing new, and whether a video plays.
+    let quiet = 0;
+    let signature = "";
+    let playing = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const request = (after?: string) =>
       fetch(
@@ -833,6 +842,10 @@ export function SharedRoom({
           } else setError("network");
           return;
         }
+        const seen = roomSignature(next);
+        quiet = seen === signature ? quiet + 1 : 0;
+        signature = seen;
+        playing = next.playback?.state === "playing";
         current.current = next;
         setSnapshot(next);
         setReceivedAt(performance.now());
@@ -843,7 +856,10 @@ export function SharedRoom({
         inFlight = false;
         // Hidden tabs stop polling; becoming visible refreshes immediately.
         if (!stopped && !document.hidden)
-          timer = setTimeout(load, again ? 0 : liveRef.current ? 15000 : 3000);
+          timer = setTimeout(
+            load,
+            again ? 0 : roomPollDelay(liveRef.current, quiet, playing),
+          );
       }
     };
     const visibility = () => {

@@ -23,19 +23,42 @@ export type PlaybackState = z.infer<typeof playbackSchema>;
 
 /**
  * The room's sync (the same rules in the desktop and Android apps): every
- * device follows the shared timeline. Further than this from it, a seek
- * (aimed ahead by the lead the last seek missed by while the player
- * buffered); closer than this but over NUDGE_TOLERANCE, a speed of up to 10 %
- * more or less until the gap closes, so nothing buffers.
+ * device follows the shared timeline, and a gap of a few seconds is fine.
+ * Watching together does not need frame accuracy, and every seek makes a
+ * player buffer, so chasing a small gap made players stutter in place.
+ * Further than DRIFT_TOLERANCE from it while the room plays, a seek (aimed
+ * ahead by the lead the last seek missed by while the player buffered);
+ * between NUDGE_TOLERANCE and that, a speed of up to 10 % more or less where
+ * the player has one.
  */
-export const DRIFT_TOLERANCE = 0.75;
-export const NUDGE_TOLERANCE = 0.2;
+export const DRIFT_TOLERANCE = 3;
+/** While the room is paused everyone stops on nearly the same frame. */
+export const PAUSED_TOLERANCE = 1;
+export const NUDGE_TOLERANCE = 1;
 /** Back to normal speed within this. */
-export const SETTLED_TOLERANCE = 0.08;
-/** Seeks to rejoin the timeline at most this often. */
-export const FIX_GAP_MS = 2000;
+export const SETTLED_TOLERANCE = 0.3;
+/**
+ * Catch-up seeks at most this often; each one in a row that did not bring
+ * the player within reach doubles the wait, up to MAX_FIX_GAP_MS.
+ */
+export const FIX_GAP_MS = 8000;
+export const MAX_FIX_GAP_MS = 60000;
+/** A member's own play or pause is undone at most this often. */
+export const REVERT_GAP_MS = 1000;
+/** A player seen in the state it was asked for this long after the ask has reached it. */
+export const SETTLE_MS = 800;
+/** A player still loading after this offers to load again and support. */
+export const SLOW_LOAD_MS = 10000;
 /** The longest lead a seek aims ahead by. */
 export const MAX_LEAD = 2;
+
+/** The wait before the next catch-up seek after `misses` that did not help. */
+export function fixGap(misses: number) {
+  return Math.min(
+    MAX_FIX_GAP_MS,
+    FIX_GAP_MS * 2 ** Math.min(3, Math.max(0, misses)),
+  );
+}
 
 /**
  * Only providers with an official player API can be synchronized. YouTube is
@@ -119,9 +142,14 @@ export function expectedPosition(state: PlaybackState, elapsedMs: number) {
     : state.position;
 }
 
-/** True when a local player must seek to rejoin the shared timeline. */
-export function drifted(local: number, expected: number) {
-  return Math.abs(local - expected) > DRIFT_TOLERANCE;
+/**
+ * True when a local player must seek to rejoin the shared timeline (closer
+ * while the room is paused).
+ */
+export function drifted(local: number, expected: number, paused = false) {
+  return (
+    Math.abs(local - expected) > (paused ? PAUSED_TOLERANCE : DRIFT_TOLERANCE)
+  );
 }
 
 /**
@@ -133,14 +161,14 @@ export function catchUpRate(drift: number, current: number) {
   if (gap > DRIFT_TOLERANCE) return 1;
   if (gap > NUDGE_TOLERANCE)
     return (
-      Math.round((1 + Math.max(-0.1, Math.min(0.1, drift * 0.25))) * 100) / 100
+      Math.round((1 + Math.max(-0.1, Math.min(0.1, drift * 0.05))) * 100) / 100
     );
   return gap < SETTLED_TOLERANCE ? 1 : current;
 }
 
 /** The lead after a seek missed by `drift` (> 0: landed behind). */
 export function nextLead(lead: number, drift: number) {
-  if (Math.abs(drift) >= 3) return lead;
+  if (Math.abs(drift) >= DRIFT_TOLERANCE) return lead;
   return Math.max(0, Math.min(MAX_LEAD, lead + drift * 0.8));
 }
 
@@ -157,4 +185,23 @@ export function seekJump(
   const predicted =
     last.position + (last.playing ? Math.max(0, at - last.at) / 1000 : 0);
   return position > predicted + 2.5 || position < last.position - 1;
+}
+
+/**
+ * A host's jump that moves the room: away from where the room is (or no
+ * timeline yet). One that lands where the room is (this device's own
+ * catch-up seek finishing late) is not, or devices would pull each other
+ * back and forth.
+ */
+export function seekAway(
+  position: number,
+  state: PlaybackState | null,
+  elapsedMs: number,
+) {
+  if (!state) return true;
+  return drifted(
+    position,
+    expectedPosition(state, elapsedMs),
+    state.state === "paused",
+  );
 }

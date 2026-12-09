@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mergeRoomSnapshot } from "../../src/lib/room-sync";
+import {
+  mergeRoomSnapshot,
+  roomPollDelay,
+  roomSignature,
+} from "../../src/lib/room-sync";
 import type {
   RoomMessage,
   RoomSnapshot,
@@ -176,5 +180,49 @@ describe("roomSnapshot message deltas", () => {
     expect(result?.joined).toBe(false);
     expect(result?.messages).toEqual([]);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe("room polling cadence", () => {
+  it("polls rarely with Realtime, fast while active or playing, slower while quiet", () => {
+    expect(roomPollDelay(true, 0, true)).toBe(60_000);
+    expect(roomPollDelay(false, 0, false)).toBe(3_000);
+    expect(roomPollDelay(false, 4, false)).toBe(3_000);
+    expect(roomPollDelay(false, 5, false)).toBe(6_000);
+    expect(roomPollDelay(false, 15, false)).toBe(10_000);
+    // A host's pause must reach members quickly while a video plays.
+    expect(roomPollDelay(false, 40, true)).toBe(3_000);
+  });
+  it("ignores what moves on its own: a playing position and occupancy time", () => {
+    const base = {
+      room: {
+        id: roomId,
+        name: "Room",
+        last_occupied_at: "2026-12-09T10:00:00Z",
+      },
+      messages: [],
+      playback: {
+        state: "playing",
+        position: 10,
+        updated_at: "2026-12-09T10:00:00Z",
+        source_url: "https://youtu.be/x",
+      },
+    } as unknown as RoomSnapshot;
+    const later = {
+      ...base,
+      room: { ...base.room, last_occupied_at: "2026-12-09T10:00:30Z" },
+      playback: { ...base.playback!, position: 40 },
+    } as RoomSnapshot;
+    expect(roomSignature(later)).toBe(roomSignature(base));
+    const paused = {
+      ...later,
+      playback: { ...later.playback!, state: "paused" },
+    } as RoomSnapshot;
+    expect(roomSignature(paused)).not.toBe(roomSignature(base));
+    const renamed = {
+      ...base,
+      room: { ...base.room, name: "New" },
+    } as RoomSnapshot;
+    expect(roomSignature(renamed)).not.toBe(roomSignature(base));
   });
 });

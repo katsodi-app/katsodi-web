@@ -57,7 +57,8 @@ window.YT = { Player: class {
   constructor(el, opts) {
     this.opts = opts; this.state = -1; this.time = 0; this.t0 = 0;
     window.__yt.players.push(this);
-    setTimeout(() => opts.events.onReady && opts.events.onReady({ target: this }), 0);
+    // __ytNever: a player that never becomes ready (a load that hangs).
+    if (!window.__ytNever) setTimeout(() => opts.events.onReady && opts.events.onReady({ target: this }), 0);
   }
   now() { return this.state === 1 ? this.time + (performance.now() - this.t0) / 1000 : this.time; }
   emit(s) {
@@ -278,7 +279,25 @@ async function openFixture(
       body: `<!doctype html><html lang="ru" data-theme="obsidian"><head><meta name="viewport" content="width=device-width,initial-scale=1">${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("")}</head><body><div id="root"></div><script>window.__chatFixture=${JSON.stringify(snapshot)}</script><script src="/chat-preview-bundle.js"></script></body></html>`,
     }),
   );
-  await page.route(roomApi, (route) => route.fulfill({ json: snapshot }));
+  // Like get_room_playback, a playing room's position is as of the request.
+  await page.route(roomApi, (route) => {
+    const playback = snapshot.playback;
+    return route.fulfill({
+      json:
+        playback?.state === "playing"
+          ? {
+              ...snapshot,
+              playback: {
+                ...playback,
+                position:
+                  playback.position +
+                  Math.max(0, Date.now() - Date.parse(playback.updated_at)) /
+                    1000,
+              },
+            }
+          : snapshot,
+    });
+  });
   await page.route(`**/api/rooms/${roomId}/site`, (route) =>
     route.fulfill({
       json: {
@@ -1354,6 +1373,111 @@ test("members follow the shared timeline and can join when autoplay is blocked",
   await expect(page.locator(".sync-status")).toContainText(
     "Playback follows the room's host",
   );
+});
+test("a member a couple of seconds off the room is left alone, not re-seeked", async ({
+  page,
+}) => {
+  const room = seed();
+  room.playback = {
+    state: "playing",
+    position: 30,
+    updated_at: new Date().toISOString(),
+    source_url: room.room.url,
+  };
+  await openFixture(page, true, room);
+  await expect.poll(async () => (await yt(page)).state).toBe(1);
+  await page.waitForTimeout(3000);
+  const seeks = (await yt(page)).calls.filter(([c]) => c === "seek").length;
+  // The player drifts 2 s ahead (a slower device, a buffering hiccup): fine.
+  await page.evaluate(() => {
+    const player = (Reflect.get(window, "__yt") as FakeYouTube).players[0];
+    player.scrub(player.getCurrentTime() + 2);
+  });
+  await page.waitForTimeout(4000);
+  expect((await yt(page)).calls.filter(([c]) => c === "seek").length).toBe(
+    seeks,
+  );
+  // Far off (a member's own seek): back to the room at once.
+  await page.evaluate(() =>
+    (Reflect.get(window, "__yt") as FakeYouTube).players[0].scrub(200),
+  );
+  await expect
+    .poll(async () => (await yt(page)).time, { timeout: 3000 })
+    .toBeLessThan(60);
+  expect(playbackPosts).toEqual([]);
+});
+test("a member's own pause is undone even right after the room's sync", async ({
+  page,
+}) => {
+  const room = seed();
+  room.playback = {
+    state: "playing",
+    position: 30,
+    updated_at: new Date().toISOString(),
+    source_url: room.room.url,
+  };
+  await openFixture(page, true, room);
+  await expect.poll(async () => (await yt(page)).state).toBe(1);
+  await page.waitForTimeout(1000);
+  // Pause pressed on the video within the 2.5 s after the sync.
+  await page.evaluate(() =>
+    (Reflect.get(window, "__yt") as FakeYouTube).players[0].user(2),
+  );
+  await expect
+    .poll(async () => (await yt(page)).state, { timeout: 1500 })
+    .toBe(1);
+  expect(playbackPosts).toEqual([]);
+});
+test("a host's pause right after a sync still reaches the room", async ({
+  page,
+}) => {
+  const room = seed();
+  room.members[0].role = "moderator";
+  room.playback = {
+    state: "playing",
+    position: 30,
+    updated_at: new Date().toISOString(),
+    source_url: room.room.url,
+  };
+  await openFixture(page, true, room);
+  await expect.poll(async () => (await yt(page)).state).toBe(1);
+  await page.waitForTimeout(1000);
+  await page.evaluate(() =>
+    (Reflect.get(window, "__yt") as FakeYouTube).players[0].user(2),
+  );
+  await expect.poll(() => playbackPosts.length, { timeout: 3000 }).toBe(1);
+  expect(playbackPosts[0].state).toBe("paused");
+});
+test("a player that hangs offers to load again and to contact support", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.addInitScript(() => Reflect.set(window, "__ytNever", true));
+  const room = seed();
+  room.playback = {
+    state: "playing",
+    position: 30,
+    updated_at: new Date().toISOString(),
+    source_url: room.room.url,
+  };
+  await openFixture(page, true, room);
+  const hint = page.locator(".sync-slow");
+  await expect(hint).toHaveCount(0);
+  await expect(hint).toContainText("Плеер загружается дольше обычного", {
+    timeout: 20000,
+  });
+  await expect(
+    hint.getByRole("link", { name: "Написать в поддержку" }),
+  ).toHaveAttribute("href", "/contact");
+  const before = (await yt(page)).players;
+  await hint.getByRole("button", { name: "Загрузить заново" }).click();
+  // A new frame and player; the hint waits another 10 s.
+  await expect.poll(async () => (await yt(page)).players).toBe(before + 1);
+  await expect(hint).toHaveCount(0);
+  await chooseLanguage(page, "English");
+  await expect(hint).toContainText("taking longer than usual", {
+    timeout: 20000,
+  });
 });
 // Stand-ins for the official Vimeo Player SDK and SoundCloud Widget API.
 const fakeVimeoSdk = `

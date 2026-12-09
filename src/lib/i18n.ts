@@ -1159,6 +1159,10 @@ export const messages = {
       syncBlocked:
         "Браузер не дал запустить воспроизведение автоматически. Нажми, чтобы присоединиться ко всем.",
       syncFailed: "Не удалось передать действие остальным. Попробуй ещё раз.",
+      slowLoad:
+        "Плеер загружается дольше обычного. Попробуй загрузить его заново, а если не поможет — напиши в поддержку.",
+      slowLoadRetry: "Загрузить заново",
+      slowLoadSupport: "Написать в поддержку",
       stream: "Прямой поток",
       streamFrameTitle: "Плеер прямого потока",
       streamLive: "Прямой эфир: общие только запуск и пауза.",
@@ -2322,6 +2326,10 @@ export const messages = {
       playerUnavailable:
         "Встроенный плеер не установлен: откройте источник в браузере.",
       playerRetry: "Запустить снова",
+      playerSlow:
+        "Плеер загружается дольше обычного. Попробуйте загрузить его заново, а если не поможет — напишите в поддержку.",
+      playerReload: "Загрузить заново",
+      playerSupport: "Написать в поддержку",
       playerPlay: "Играть",
       playerPause: "Пауза",
       playerVolume: "Громкость",
@@ -3563,6 +3571,10 @@ export const messages = {
       syncBlocked:
         "Your browser blocked automatic playback. Tap to join everyone.",
       syncFailed: "Couldn't share that action with the room. Try again.",
+      slowLoad:
+        "The player is taking longer than usual to load. Try loading it again, and if that doesn't help, contact support.",
+      slowLoadRetry: "Load again",
+      slowLoadSupport: "Contact support",
       stream: "Direct stream",
       streamFrameTitle: "Direct stream player",
       streamLive: "Live: only play and pause are shared.",
@@ -4727,6 +4739,10 @@ export const messages = {
       playerUnavailable:
         "The built-in player is not installed: open the source in the browser.",
       playerRetry: "Start again",
+      playerSlow:
+        "The player is taking longer than usual to load. Try loading it again, and if that doesn't help, contact support.",
+      playerReload: "Load again",
+      playerSupport: "Contact support",
       playerPlay: "Play",
       playerPause: "Pause",
       playerVolume: "Volume",
@@ -5982,6 +5998,10 @@ export const messages = {
         "Przeglądarka zablokowała automatyczne odtwarzanie. Stuknij, aby dołączyć do wszystkich.",
       syncFailed:
         "Nie udało się przekazać tego działania pokojowi. Spróbuj ponownie.",
+      slowLoad:
+        "Odtwarzacz wczytuje się dłużej niż zwykle. Spróbuj wczytać go ponownie, a jeśli to nie pomoże, napisz do pomocy technicznej.",
+      slowLoadRetry: "Wczytaj ponownie",
+      slowLoadSupport: "Napisz do pomocy",
       stream: "Bezpośredni strumień",
       streamFrameTitle: "Odtwarzacz bezpośredniego strumienia",
       streamLive: "Na żywo: wspólne są tylko odtwarzanie i pauza.",
@@ -7155,6 +7175,10 @@ export const messages = {
       playerUnavailable:
         "Wbudowany odtwarzacz nie jest zainstalowany: otwórz źródło w przeglądarce.",
       playerRetry: "Uruchom ponownie",
+      playerSlow:
+        "Odtwarzacz wczytuje się dłużej niż zwykle. Spróbuj wczytać go ponownie, a jeśli to nie pomoże, napisz do pomocy technicznej.",
+      playerReload: "Wczytaj ponownie",
+      playerSupport: "Napisz do pomocy",
       playerPlay: "Odtwórz",
       playerPause: "Pauza",
       playerVolume: "Głośność",

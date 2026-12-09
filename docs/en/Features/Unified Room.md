@@ -28,7 +28,15 @@ Room members. Any member may queue links; starting media and running the shared 
 - Voice is a strip above the chat; a prominent People button opens the list with avatars, names, roles and a "Hide bot messages" switch.
 
 ## Behaviour rules
-Shared player sync is the same on all three platforms: every device, hosts included, follows the server timeline. A drift above 0.75 s seeks to the expected position plus a learned lead; 0.2–0.75 s nudges the speed (±10%) where the player supports it. A buffering stall is not a seek and does not pull the room back; a host publishes only their own seek, or a play or pause the room does not have yet. A play or pause by a member without control is undone at once.
+Shared player sync is the same on all three platforms: every device, hosts included, follows the server timeline, and a gap of a few seconds is fine. Watching together does not need frame accuracy, and every seek makes a player buffer: chasing a small gap made players stutter in place.
+
+- More than 3 s off while the room plays (1 s while paused): a seek to the expected position plus a learned lead. Seeks are at least 8 s apart; each one in a row that did not bring the player within 3 s doubles the wait (up to 60 s).
+- 1–3 s: the speed is nudged (±10%) where the player supports it; otherwise the gap stays.
+- A host publishes a play or pause the room does not have yet, and a seek that leaves the room's position. A jump to where the room already is (the device's own catch-up seek finishing late) is not published, so devices no longer pull each other back and forth.
+- For 2.5 s the app's own changes are not read as the person's, except a play or pause after the player had reached the state it was asked for: that is the person's own, even right after a catch-up seek, so a host's pause is never lost.
+- A buffering stall is not a seek and does not pull the room back.
+- A play, pause or seek by a member without control is undone at once; a member's own Play button works only while the room has no shared timeline.
+- A player still loading after 10 s offers "Load again" and "Contact support" (the contact page).
 
 Unsupported, protected and blocked links get an honest explanation; no restriction is bypassed. Sync is only claimed where it is real.
 

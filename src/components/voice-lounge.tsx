@@ -22,6 +22,8 @@ type Person = { id: string; name: string; speaking: boolean; muted: boolean };
 /** Only an unexplained drop (network) is retried; never a kick or a leave. */
 const RETRY_DELAYS = [2000, 5000, 10000];
 const UNKNOWN_REASON = 0;
+/** How often the voice service is checked while not in a call. */
+const VOICE_IDLE_CHECK_MS = 60000;
 const outputSelectable = () =>
   typeof HTMLMediaElement !== "undefined" &&
   "setSinkId" in HTMLMediaElement.prototype;
@@ -97,7 +99,9 @@ export function VoiceLounge({
   useEffect(() => {
     let alive = true;
     const controller = new AbortController();
+    let checkedAt = 0;
     const check = async () => {
+      checkedAt = Date.now();
       try {
         const response = await fetch(`/api/rooms/${roomId}/voice`, {
           cache: "no-store",
@@ -129,7 +133,16 @@ export function VoiceLounge({
       }
     };
     void check();
-    const timer = setInterval(check, 10000);
+    // In a call, every 10 s: lost access must end it quickly. Outside one the
+    // check only keeps the Join button current: once a minute, visible tabs.
+    const timer = setInterval(() => {
+      if (room.current) void check();
+      else if (
+        !document.hidden &&
+        Date.now() - checkedAt >= VOICE_IDLE_CHECK_MS
+      )
+        void check();
+    }, 10000);
     return () => {
       alive = false;
       controller.abort();

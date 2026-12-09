@@ -2,6 +2,29 @@
 
 > Русский · [[docs/en/Verification|English]]
 
+## Реже опрос комнаты (CPU Vercel), 2026-12-09
+
+Область: [[docs/Features/Room Chat]]. Повод — Fluid Active CPU 3 ч 17 мин из 4 ч на Hobby за 30 дней.
+
+- Миграция 3300 проверена в PGlite: пинг занятости больше не шлёт сигнал, вход, уход со страницы, возвращение и смена роли — шлют; без миграции тот же тест падает (пинг сигналил). Тесты сигналов и присутствия: 14/14.
+- npm run lint, typecheck, NEXT_DIST_DIR=.next-audit npm run build — успешно; docs:check — успешно.
+- npm run unit: 598/599 при параллельной сборке Android; упавший platform.test.ts (свежесть офлайн-страницы, таймаут 5 с) отдельно прошёл 11/11.
+- npm run e2e tests/e2e/chat-design.spec.ts (desktop и mobile): 146 прошли, 4 пропущены набором (голос, синхронизация, опрос).
+- Android: testDebugUnitTest — BUILD SUCCESSFUL, RoomPollTest 2/2. Windows: native:build и native:test — успешно.
+- Не измерено: фактическое снижение CPU на Vercel (видно в Observability через несколько дней после деплоя и применения миграции).
+
+## Общий плеер: без «топтания», пауза, права участника, подсказка о долгой загрузке, 2026-12-09
+
+Область: [[docs/Features/Unified Room]]. Повод — две записи экрана: YouTube и VK Video дёргались вокруг общей шкалы, пауза ведущего не доходила до комнаты, участник без прав мог продолжить просмотр у себя.
+
+- npm run lint (0 ошибок), npm run typecheck, NEXT_DIST_DIR=.next-audit npm run build — успешно; побочные изменения next-env.d.ts/tsconfig.json откатаны.
+- npm run docs:check — успешно.
+- npm run unit: **594/594**, 92 файла (допуск 3 с / 1 с на паузе, catchUpRate для 1–3 с, fixGap 8→60 с, seekAway).
+- npm run e2e tests/e2e/chat-design.spec.ts (desktop и mobile): **146 прошли**, 4 пропущены самим набором. Новые: участник в 2 с от комнаты не перематывается, а свою перемотку возвращает сразу; пауза участника сразу после синхронизации отменяется; пауза ведущего сразу после синхронизации публикуется; зависший плеер через 10 с предлагает «Загрузить заново» (новый фрейм) и поддержку. Фикстура комнаты теперь, как get_room_playback, отдаёт позицию на момент запроса. Тесты синхронизации прогнаны и дважды подряд: 48/48.
+- Android: ./gradlew testDebugUnitTest — BUILD SUCCESSFUL, все тесты прошли, TimelineTest **17/17**.
+- Windows: npm run native:build, npm run native:test — сборка успешна, core прошёл. Отдельных C++-тестов на новые правила PlayerController нет; поведение повторяет проверенные Android и сайт.
+- Не проверено: живые YouTube и VK Video на двух реальных устройствах.
+
 ## Единая комната: синхронизация, громкость, поиск в других местах, телефон, 2026-12-06 (вечер)
 
 Область: [[docs/Features/Unified Room]].

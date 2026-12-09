@@ -10,7 +10,9 @@ import {
   catchUpRate,
   drifted,
   expectedPosition,
+  fixGap,
   nextLead,
+  seekAway,
   seekJump,
   syncableVideoId,
   syncSource,
@@ -40,17 +42,37 @@ describe("timeline math", () => {
     expect(expectedPosition(state("paused", 10), 2500)).toBe(10);
     expect(expectedPosition(state("playing", 10), -50)).toBe(10);
   });
-  it("seeks beyond 0.75 seconds of drift", () => {
-    expect(drifted(10, 10.7)).toBe(false);
-    expect(drifted(10, 10.8)).toBe(true);
-    expect(drifted(12, 11)).toBe(true);
+  it("leaves a gap of up to 3 seconds alone while playing, 1 second while paused", () => {
+    expect(drifted(10, 12.9)).toBe(false);
+    expect(drifted(10, 13.1)).toBe(true);
+    expect(drifted(12, 9.5)).toBe(false);
+    expect(drifted(12, 8)).toBe(true);
+    expect(drifted(10, 10.9, true)).toBe(false);
+    expect(drifted(10, 11.2, true)).toBe(true);
   });
-  it("closes a small gap with speed, not a seek", () => {
-    expect(catchUpRate(0.5, 1)).toBe(1.1); // behind: faster
-    expect(catchUpRate(-0.3, 1)).toBe(0.93); // ahead: slower
-    expect(catchUpRate(0.15, 1.1)).toBe(1.1); // still closing
-    expect(catchUpRate(0.05, 1.1)).toBe(1); // on time
-    expect(catchUpRate(2, 1.1)).toBe(1); // a seek instead
+  it("closes a gap of 1 to 3 seconds with speed where the player has one", () => {
+    expect(catchUpRate(2, 1)).toBe(1.1); // behind: faster
+    expect(catchUpRate(-1.4, 1)).toBe(0.93); // ahead: slower
+    expect(catchUpRate(0.6, 1.1)).toBe(1.1); // still closing
+    expect(catchUpRate(0.2, 1.1)).toBe(1); // on time
+    expect(catchUpRate(4, 1.1)).toBe(1); // a seek instead
+  });
+  it("waits longer between catch-up seeks that do not help", () => {
+    expect(fixGap(0)).toBe(8000);
+    expect(fixGap(1)).toBe(16000);
+    expect(fixGap(2)).toBe(32000);
+    expect(fixGap(3)).toBe(60000);
+    expect(fixGap(9)).toBe(60000);
+  });
+  it("publishes a host's jump only when it leaves where the room is", () => {
+    const playing = state("playing", 100);
+    // A device's own catch-up seek landing late: near the room, not published.
+    expect(seekAway(101.5, playing, 0)).toBe(false);
+    expect(seekAway(112, playing, 10000)).toBe(false);
+    // A real seek away from the room.
+    expect(seekAway(160, playing, 0)).toBe(true);
+    expect(seekAway(101.5, state("paused", 100), 0)).toBe(true);
+    expect(seekAway(5, null, 0)).toBe(true);
   });
   it("learns how far a seek lands behind", () => {
     expect(nextLead(0, 0.5)).toBeCloseTo(0.4);
@@ -231,7 +253,11 @@ describe("sync kinds of the new players", () => {
     expect(syncKind("https://www.twitch.tv/videos/2290112233")).toBe("twitch");
     expect(syncKind("https://www.twitch.tv/somechannel")).toBe("twitch");
     expect(syncKind("https://kick.com/xqc")).toBe("frame");
-    expect(syncKind("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view")).toBe("frame");
+    expect(
+      syncKind(
+        "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view",
+      ),
+    ).toBe("frame");
     expect(syncKind("https://ok.ru/video/8540390816")).toBe("frame");
     expect(syncKind("https://www.twitch.tv/directory")).toBeNull();
   });

@@ -133,3 +133,7 @@ Apply supabase/migrations/20261104001400_friends.sql once after foundation. It a
 ## Addendum: XP, levels and achievements
 
 Apply supabase/migrations/20261104001500_progression.sql once after foundation and room_player (0500); apply it after 0900 and 1400 if you use shared playback and friends, so their rewards are wired. Rebalance later by editing the `xp_rules` table. Accept with two accounts: a daily visit pays once, joining a room unlocks First Steps, and 15 minutes in a room pays participation — [[docs/en/Features/Progression]].
+
+## Addendum: quiet presence signals
+
+Run `supabase/migrations/20261209003300_quiet_presence_signal.sql` once after the room signals (1000); it works with or without presence (3100). It splits the signal trigger on `room_members`: refreshing the presence mark with the occupancy ping (every 30 s) no longer wakes everyone in the room; a signal goes out on entering, leaving, or a role or status change. This is the main Vercel function CPU saving for rooms with several people. Without it everything works, but every ping makes everyone in the room re-read it — [[docs/en/Features/Room Chat]].
