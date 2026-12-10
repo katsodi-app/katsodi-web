@@ -211,13 +211,13 @@ The `docs/` folder is an [Obsidian](https://obsidian.md) vault: open the reposit
 
 ## Contributing
 
-Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/katsodi-app/katsodi-web/issues). New user-facing text goes into both locales in `src/lib/i18n.ts`. Run the checks above before opening a pull request. Join the community on [Discord](https://discord.gg/hDpZq49wCU) or [Telegram](https://t.me/katsodi).
+Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/katsodi-app/katsodi-web/issues); see [CONTRIBUTING.md](./CONTRIBUTING.md), and report security problems privately as [SECURITY.md](./SECURITY.md) describes. New user-facing text goes into both locales in `src/lib/i18n.ts`. Run the checks above before opening a pull request. Join the community on [Discord](https://discord.gg/hDpZq49wCU) or [Telegram](https://t.me/katsodi).
 
 ---
 
 ## License
 
-**The code is released under the [GNU AGPL-3.0](./LICENSE) with additional terms:** keep the author attribution "Based on Katsodi by Veracept" in the interface and the sources, mark a modified version as different from the original, and do not use the Katsodi name or logo. A modified version you distribute or run for others as a website must be open under the same licence.
+**The code is released under the [GNU AGPL-3.0](./LICENSE) with the additional terms in [NOTICE](./NOTICE):** keep the author attribution "Based on Katsodi by Veracept" in the interface and the sources, mark a modified version as different from the original, and do not use the Katsodi name or logo. A modified version you distribute or run for others as a website must be open under the same licence.
 
 - **Covered:** the source code, scripts, tests and documentation.
 - **Not covered:** posters, covers, photographs and other images in `public/images`, music and fandom data in `src/data`, and the fonts in `public/fonts`. They belong to their owners; the sources are listed on [katsodi.watch/credits](https://katsodi.watch/credits).
