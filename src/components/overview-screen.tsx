@@ -401,7 +401,7 @@ export function OverviewScreen() {
             <dl className="ov-facts">
               <div>
                 <dt>{l.openLicenseLabel}</dt>
-                <dd>MIT</dd>
+                <dd>AGPL-3.0</dd>
               </div>
               <div>
                 <dt>{l.openStackLabel}</dt>

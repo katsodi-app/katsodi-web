@@ -12,7 +12,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-ffffff?style=flat-square&logo=nextdotjs&logoColor=white&labelColor=0d0d10)](#tech-stack)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20·%20Auth-3ecf8e?style=flat-square&logo=supabase&logoColor=white&labelColor=0d0d10)](#tech-stack)
 [![Discord](https://img.shields.io/badge/Discord-community-5865f2?style=flat-square&logo=discord&logoColor=white&labelColor=0d0d10)](https://discord.gg/hDpZq49wCU)
-[![License](https://img.shields.io/badge/license-MIT-534dff?style=flat-square&labelColor=0d0d10)](./LICENSE)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-534dff?style=flat-square&labelColor=0d0d10)](./LICENSE)
 
 [Preview](#preview) • [Features](#features) • [Apps](#apps) • [Tech stack](#tech-stack) • [Architecture](#architecture) • [Getting started](#getting-started) • [Testing](#testing) • [Deployment](#deployment) • [Docs](#docs) • [License](#license)
 
@@ -217,7 +217,7 @@ Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/
 
 ## License
 
-**The code is released under the [MIT License](./LICENSE).**
+**The code is released under the [GNU AGPL-3.0](./LICENSE) with additional terms:** keep the author attribution "Based on Katsodi by Veracept" in the interface and the sources, mark a modified version as different from the original, and do not use the Katsodi name or logo. A modified version you distribute or run for others as a website must be open under the same licence.
 
 - **Covered:** the source code, scripts, tests and documentation.
 - **Not covered:** posters, covers, photographs and other images in `public/images`, music and fandom data in `src/data`, and the fonts in `public/fonts`. They belong to their owners; the sources are listed on [katsodi.watch/credits](https://katsodi.watch/credits).

@@ -150,7 +150,7 @@ test("standalone overview presents both languages, open source and working secti
     "href",
     github,
   );
-  await expect(open).toContainText("MIT");
+  await expect(open).toContainText("AGPL-3.0");
   const footer = page.locator("footer.site-footer");
   await expect(footer.getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute(
     "href",
@@ -169,7 +169,7 @@ test("standalone overview presents both languages, open source and working secti
   await expect(page.locator(".ov-honest")).toContainText(
     "Local drafts stay only in your browser",
   );
-  await expect(footer).toContainText("Katsodi is an open-source project.");
+  await expect(footer).toContainText("Katsodi by Veracept · AGPL-3.0");
   await chooseLanguage(page, "Русский");
   if (info.project.name === "mobile") {
     const menu = page.locator(".ov-menu");

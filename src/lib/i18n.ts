@@ -600,7 +600,7 @@ export const messages = {
       openAccent: "открыто",
       openAfter: ".",
       openBody:
-        "Весь код Katsodi открыт на GitHub под лицензией MIT: сайт, приложение для Windows, версия для Linux и приложение для Android, у каждого свой репозиторий. Смотрите, как всё устроено, предлагайте идеи и улучшения или запускайте свою копию. Версии для iOS пока нет.",
+        "Весь код Katsodi открыт на GitHub под лицензией AGPL-3.0: сайт, приложение для Windows, версия для Linux и приложение для Android, у каждого свой репозиторий. Смотрите, как всё устроено, предлагайте идеи и улучшения или запускайте свою копию. Версии для iOS пока нет.",
       openPrimary: "Открыть на GitHub",
       openSecondary: "Предложить идею",
       openLicenseLabel: "Лицензия",
@@ -610,8 +610,8 @@ export const messages = {
       openNote:
         "Изображения и данные сторонних сервисов не входят в лицензию кода — их источники указаны на странице «Источники изображений».",
       finalePoster: "Будь рядом.",
-      footerOpenSource: "Открытый код · MIT",
-      footerOpenNote: "Katsodi — проект с открытым исходным кодом.",
+      footerOpenSource: "Открытый код · AGPL-3.0",
+      footerOpenNote: "Katsodi от Veracept · AGPL-3.0",
       footerTop: "Наверх",
     },
     overviewLanding: {
@@ -2546,7 +2546,7 @@ export const messages = {
       demoWindowButton: "Выбрать окно",
       openSourceTitle: "Открытый код",
       openSourceHint:
-        "Katsodi открыт: код сайта и приложений для Windows, Linux и Android лежит на GitHub.",
+        "Katsodi от Veracept, открытый код под AGPL-3.0: сайт и приложения для Windows, Linux и Android лежат на GitHub.",
       openSourceWeb: "Веб-версия",
       openSourceDesktop: "Версия для Windows",
       openSourceLinux: "Версия для Linux",
@@ -3027,7 +3027,7 @@ export const messages = {
       openAccent: "open",
       openAfter: ".",
       openBody:
-        "All of Katsodi's code is on GitHub under the MIT license: the website, the Windows app, the Linux version and the Android app, each in its own repository. See how everything works, suggest ideas and improvements, or run your own copy. There is no iOS version yet.",
+        "All of Katsodi's code is on GitHub under the AGPL-3.0 license: the website, the Windows app, the Linux version and the Android app, each in its own repository. See how everything works, suggest ideas and improvements, or run your own copy. There is no iOS version yet.",
       openPrimary: "View on GitHub",
       openSecondary: "Suggest an idea",
       openLicenseLabel: "License",
@@ -3037,8 +3037,8 @@ export const messages = {
       openNote:
         "Images and third-party data are not covered by the code license; their sources are listed on the image credits page.",
       finalePoster: "Be there.",
-      footerOpenSource: "Open source · MIT",
-      footerOpenNote: "Katsodi is an open-source project.",
+      footerOpenSource: "Open source · AGPL-3.0",
+      footerOpenNote: "Katsodi by Veracept · AGPL-3.0",
       footerTop: "Back to top",
     },
     overviewLanding: {
@@ -4971,7 +4971,7 @@ export const messages = {
       demoWindowButton: "Choose a window",
       openSourceTitle: "Open source",
       openSourceHint:
-        "Katsodi is open: the code of the website and the Windows, Linux and Android apps is on GitHub.",
+        "Katsodi by Veracept, open source under AGPL-3.0: the website and the Windows, Linux and Android apps are on GitHub.",
       openSourceWeb: "Web version",
       openSourceDesktop: "Windows version",
       openSourceLinux: "Linux version",
@@ -5452,7 +5452,7 @@ export const messages = {
       openAccent: "otwarcie",
       openAfter: ".",
       openBody:
-        "Cały kod Katsodi jest na GitHubie na licencji MIT: strona, aplikacja na Windows, wersja na Linux i aplikacja na Androida, każda we własnym repozytorium. Zobacz, jak wszystko działa, zaproponuj pomysły i ulepszenia albo uruchom własną kopię. Wersji na iOS jeszcze nie ma.",
+        "Cały kod Katsodi jest na GitHubie na licencji AGPL-3.0: strona, aplikacja na Windows, wersja na Linux i aplikacja na Androida, każda we własnym repozytorium. Zobacz, jak wszystko działa, zaproponuj pomysły i ulepszenia albo uruchom własną kopię. Wersji na iOS jeszcze nie ma.",
       openPrimary: "Zobacz na GitHubie",
       openSecondary: "Zaproponuj pomysł",
       openLicenseLabel: "Licencja",
@@ -5462,8 +5462,8 @@ export const messages = {
       openNote:
         "Obrazy i dane zewnętrzne nie są objęte licencją kodu; ich źródła są wymienione na stronie z autorami obrazów.",
       finalePoster: "Bądź razem.",
-      footerOpenSource: "Open source · MIT",
-      footerOpenNote: "Katsodi to projekt open source.",
+      footerOpenSource: "Open source · AGPL-3.0",
+      footerOpenNote: "Katsodi autorstwa Veracept · AGPL-3.0",
       footerTop: "Na górę",
     },
     overviewLanding: {
@@ -7417,7 +7417,7 @@ export const messages = {
       demoWindowButton: "Wybierz okno",
       openSourceTitle: "Open source",
       openSourceHint:
-        "Katsodi jest otwarte: kod strony oraz aplikacji na Windows, Linux i Androida jest na GitHubie.",
+        "Katsodi autorstwa Veracept, otwarty kod na licencji AGPL-3.0: strona oraz aplikacje na Windows, Linux i Androida są na GitHubie.",
       openSourceWeb: "Wersja webowa",
       openSourceDesktop: "Wersja na Windows",
       openSourceLinux: "Wersja na Linux",

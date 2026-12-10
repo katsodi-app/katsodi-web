@@ -694,7 +694,7 @@ const translations: Record<LegalSlug, Translation> = {
           <a href={publicLinks.github} target="_blank" rel="noopener noreferrer">
             GitHub
           </a>{" "}
-          под лицензией MIT: сайт,{" "}
+          под лицензией AGPL-3.0: сайт,{" "}
           <a href={publicLinks.githubDesktop} target="_blank" rel="noopener noreferrer">
             приложение для Windows
           </a>
@@ -707,7 +707,8 @@ const translations: Record<LegalSlug, Translation> = {
             приложение для Android
           </a>
           , у каждого свой репозиторий. Можно посмотреть, как всё устроено,
-          предложить идеи и улучшения или запустить свою копию. Версии для iOS
+          предложить идеи и улучшения или запустить свою копию, сохранив в её
+          интерфейсе указание «Based on Katsodi by Veracept». Версии для iOS
           пока нет. Изображения, музыка и данные о
           фандомах из других источников под эту лицензию не попадают — их
           источники указаны на странице{" "}

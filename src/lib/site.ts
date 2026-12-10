@@ -122,7 +122,7 @@ const app = (
   operatingSystem,
   applicationCategory: "MultimediaApplication",
   downloadUrl,
-  license: "https://opensource.org/licenses/MIT",
+  license: "https://www.gnu.org/licenses/agpl-3.0.html",
   publisher: { "@id": `${SITE_URL}/#organization` },
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   ...extra,

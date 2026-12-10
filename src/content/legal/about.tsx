@@ -83,7 +83,7 @@ export const about: LegalDoc = {
           <a href={publicLinks.github} target="_blank" rel="noopener noreferrer">
             GitHub
           </a>{" "}
-          under the MIT license: the website, the{" "}
+          under the AGPL-3.0 license: the website, the{" "}
           <a href={publicLinks.githubDesktop} target="_blank" rel="noopener noreferrer">
             Windows app
           </a>
@@ -96,7 +96,8 @@ export const about: LegalDoc = {
             Android app
           </a>
           , each in its own repository. You can see how it works, suggest ideas
-          and improvements, or run your own copy. There is no iOS version yet. Images, music and fandom data
+          and improvements, or run your own copy, keeping the attribution
+          &ldquo;Based on Katsodi by Veracept&rdquo; in its interface. There is no iOS version yet. Images, music and fandom data
           from other sources are not covered by that license; their sources are
           listed on the <Link href="/credits">image credits</Link> page.
         </p>

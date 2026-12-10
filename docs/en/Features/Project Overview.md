@@ -55,10 +55,10 @@ Previous verification before the standalone redesign: production build, lint, ty
 
 - **First screen.** A full-screen night sky, an "Open source" badge, a headline with one handwritten word ("Watch it *together*.") and a glass room preview with a player, chat and voice.
 - **Fonts.** The poster line "Watch · Listen · Be there" is set in condensed Oswald; handwritten words use Caveat. Both are OFL with Cyrillic, loaded through `next/font` for this page only and served from Katsodi's own origin.
-- **Sections.** Six features, three moods (video, music, fandoms), the film, three steps, a "Built in the open" section with GitHub links and the MIT license note, the honest status and a closing poster.
+- **Sections.** Six features, three moods (video, music, fandoms), the film, three steps, a "Built in the open" section with GitHub links and the AGPL-3.0 license note, the honest status and a closing poster.
 - **Buttons.** Only two kinds: haze (#f5f5f5) and ghost. Cards are flat with hairline borders.
 - **Motion.** Reveal on scroll, parallax skies, a poster line that follows the scroll, a glass preview that tilts towards the pointer, and a top bar that turns solid after the first screen. All of it uses the Web Animations API without changing attributes, so hydration stays clean. Reduced motion turns it off.
-- **Footer.** The shared site footer (`src/components/site-footer.tsx`, `src/app/site-footer.css`) was rewritten: flat, aligned to the content edges, with a GitHub link and an "Open source · MIT" badge, and compact on phones. /overview shows it too.
+- **Footer.** The shared site footer (`src/components/site-footer.tsx`, `src/app/site-footer.css`) was rewritten: flat, aligned to the content edges, with a GitHub link and an "Open source · AGPL-3.0" badge (MIT until 2026-12-10) and the author line "Katsodi by Veracept · AGPL-3.0" at the bottom, and compact on phones. /overview shows it too.
 - **Tests.** `tests/e2e/overview.spec.ts` covers hydration, the film, reduced motion, keyboard tabs, both languages, the mobile menu, 320 px width, axe in both themes and the footer across pages.
 
 ## Limits and next steps
