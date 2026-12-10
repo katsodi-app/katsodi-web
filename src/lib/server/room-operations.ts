@@ -60,6 +60,9 @@ export async function createRoom(
   let id: string;
   try {
     const r = parsed.data;
+    // Synced is what create_room does without the mode, so only "own" is
+    // sent: a database before migration 3400 still creates synced rooms.
+    const own = r.format === "music" && r.musicMode === "own";
     const { data, error } = await client.rpc("create_room", {
       p_name: r.name,
       p_description: r.description,
@@ -68,7 +71,10 @@ export async function createRoom(
       p_url: r.url,
       p_art: r.art,
       p_fandom_id: r.fandomId || null,
+      ...(own ? { p_music_mode: "own" } : {}),
     });
+    if (own && error?.code === "PGRST202")
+      return { status: "error", code: "musicModeUnavailable" };
     if (error || !uuid.safeParse(data).success)
       return { status: "error", code: "failed" };
     id = data;

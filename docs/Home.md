@@ -89,6 +89,7 @@
 > - [[docs/Features/Music Player]]
 > - [[docs/Features/Music Discovery]]
 > - [[docs/Features/Music Rooms]] — полная очередь, проверка доступа до импорта и видимые ошибки создания.
+> - [[docs/Features/Music Room Mode]] — общий плеер или у каждого свой; выбор при создании, модератор переключает.
 > - [[docs/Features/Music Activation]]
 > - [[docs/Features/Top 150 Music]]
 

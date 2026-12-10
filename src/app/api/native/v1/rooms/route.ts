@@ -36,11 +36,13 @@ const CREATE_FIELDS = [
   "art",
   "fandomId",
   "import",
+  "musicMode",
 ];
 
 /**
  * Creates a shared room. Body: { name, description, format, visibility,
- * url, art, fandomId?, import? } with the same limits as the website.
+ * url, art, fandomId?, import?, musicMode? } with the same limits as the
+ * website; musicMode ("synced" | "own") for music rooms, synced when absent.
  * Not idempotent: the client must not resend after an ambiguous failure.
  */
 export async function POST(request: Request) {

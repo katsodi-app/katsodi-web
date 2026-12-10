@@ -9,7 +9,12 @@ import { playbackSchema, syncSource } from "@/lib/playback";
 import { resolveImport } from "./playlist-import";
 import { createRoom, importFailure } from "./room-operations";
 import { redeemInviteToken } from "./invite-operations";
-import { uuid, messageSchema, type ActionResult } from "./contracts";
+import {
+  uuid,
+  messageSchema,
+  musicModeSchema,
+  type ActionResult,
+} from "./contracts";
 
 type RpcArgs = Record<string, string | number | boolean | string[] | null>;
 export async function updateRoomSource(
@@ -370,6 +375,37 @@ async function mutate(name: string, args: RpcArgs): Promise<ActionResult> {
   } catch {
     return { status: "error", code: "failed" };
   }
+}
+/**
+ * Owner/moderator of a music room: one shared player ("synced") or each
+ * member's own ("own"). Migration 3400.
+ */
+export async function setRoomMusicMode(
+  _prev: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  const room = uuid.safeParse(form.get("room")),
+    mode = musicModeSchema.safeParse(form.get("mode"));
+  if (!room.success || !mode.success)
+    return { status: "error", code: "invalid" };
+  const { client, user } = await currentAccount();
+  if (!client) return { status: "error", code: "unconfigured" };
+  if (!user) return { status: "error", code: "auth" };
+  try {
+    const { error } = await client.rpc("set_room_music_mode", {
+      p_room: room.data,
+      p_mode: mode.data,
+    });
+    if (error)
+      return {
+        status: "error",
+        code: error.code === "PGRST202" ? "musicModeUnavailable" : "failed",
+      };
+  } catch {
+    return { status: "error", code: "failed" };
+  }
+  revalidatePath(`/room/${room.data}`);
+  return { status: "success", code: "saved" };
 }
 export async function createNetworkRoom(
   _prev: ActionResult,

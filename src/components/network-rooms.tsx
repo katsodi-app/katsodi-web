@@ -47,7 +47,9 @@ import {
   RoomFormatPicker,
   RoomVisibilityPicker,
   MusicRoomGuide,
+  MusicModePicker,
 } from "./room-creation-design";
+import { MusicModeSetting, useOwnTrack } from "./music-mode";
 import { Cover } from "./room-card";
 import { fandoms } from "@/lib/fandoms";
 import { ChatComposer } from "./chat-composer";
@@ -383,6 +385,8 @@ export function NetworkCreate({
   const { t } = useWorkspace();
   const n = t.network;
   const [format, setFormat] = useState<string>(initialFormat);
+  // Music rooms: chosen by the owner, no default (migration 3400).
+  const [musicMode, setMusicMode] = useState<"" | "synced" | "own">("");
   const [draft, setDraft] = useState({
     fandomId: initialFandom,
     name: "",
@@ -469,8 +473,14 @@ export function NetworkCreate({
                 value={format === "music" ? "wave" : "orbit"}
               />
               {format !== "music" && <p>{t.player.sourceHint}</p>}
+              {format === "music" && (
+                <MusicModePicker value={musicMode} onChange={setMusicMode} />
+              )}
               {format === "music" && <MusicRoomGuide />}
-              <button className="button button-primary" disabled={pending}>
+              <button
+                className="button button-primary"
+                disabled={pending || (format === "music" && musicMode === "")}
+              >
                 {pending ? n.pending : n.newRoom}
               </button>
               <ActionStatus result={result} />
@@ -921,6 +931,8 @@ export function SharedRoom({
     pageRoom,
     setCurrentRoom,
   ]);
+  // Before the early return: a hook runs on every render.
+  const ownTrack = useOwnTrack(initial.room.id, snapshot?.queue ?? []);
   if (!snapshot)
     return (
       <p role="alert" className="notice">
@@ -943,6 +955,10 @@ export function SharedRoom({
   const active = joined ? tab : "chat";
   const open = joined && !room.closed_at;
   const video = room.format !== "music";
+  // Music rooms where everyone plays for themselves (migration 3400): the
+  // queue stays shared, the player is this person's own.
+  const musicMode = room.music_mode ?? "synced";
+  const ownMusic = !video && musicMode === "own";
   // Shared browser: hosted only where it is configured (Hyperbeam); the tab
   // itself is there for every open video room, with "Open on each device".
   const browserAvailable = video && open && snapshot.browser !== undefined;
@@ -1126,24 +1142,45 @@ export function SharedRoom({
             )}
             <div className="stage-pane" hidden={stage !== "player"}>
               {room.format === "music" && <MusicRoomGuide />}
+              {!video && open && canHost && (
+                <MusicModeSetting
+                  roomId={room.id}
+                  mode={musicMode}
+                  onChanged={refreshRoom}
+                />
+              )}
+              {ownMusic && open && !ownTrack.track && (
+                <p className="form-hint own-music-hint">{n.ownMusicEmpty}</p>
+              )}
               <RoomStage
                 fandomId={room.fandom_id}
                 art={room.art}
                 format={room.format}
-                url={room.url}
+                url={ownMusic ? (ownTrack.track?.url ?? "") : room.url}
                 roomId={room.id}
                 enabled={joined && !room.closed_at}
-                sync={{
-                  roomUrl: room.url,
-                  playback: snapshot.playback,
-                  receivedAt,
-                  // Music rooms: any member controls playback (migration 2200).
-                  canControl: canSwitch,
-                  onEnded:
-                    canSwitch && snapshot.queue?.length
-                      ? advanceQueue
-                      : undefined,
-                }}
+                sync={
+                  ownMusic
+                    ? {
+                        roomUrl: ownTrack.track?.url ?? "",
+                        playback: null,
+                        receivedAt,
+                        canControl: true,
+                        personal: true,
+                        onEnded: ownTrack.ended,
+                      }
+                    : {
+                        roomUrl: room.url,
+                        playback: snapshot.playback,
+                        receivedAt,
+                        // Music rooms: any member controls playback (migration 2200).
+                        canControl: canSwitch,
+                        onEnded:
+                          canSwitch && snapshot.queue?.length
+                            ? advanceQueue
+                            : undefined,
+                      }
+                }
               />
               {open && snapshot.queue && (
                 <section className="room-player-queue" aria-label={n.tabQueue}>
@@ -1156,10 +1193,11 @@ export function SharedRoom({
                     format={video ? "video" : "music"}
                     onUseScreen={toScreen}
                     onUseBrowser={toBrowser}
+                    own={ownMusic ? ownTrack.own : undefined}
                   />
                 </section>
               )}
-              {open && canSwitch && (
+              {open && canSwitch && !ownMusic && (
                 <RoomSourceForm
                   id={room.id}
                   music={room.format === "music"}

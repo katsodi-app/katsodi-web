@@ -56,6 +56,7 @@ export function SyncedPlayer({
   receivedAt,
   canControl,
   onEnded,
+  personal = false,
 }: {
   kind: SyncKind;
   /** The embed URL (for YouTube, built here with the API enabled). */
@@ -69,6 +70,11 @@ export function SyncedPlayer({
   canControl: boolean;
   /** Called on the host when the media ends (queue auto-advance). */
   onEnded?: () => void;
+  /**
+   * Plays for this person only (a music room where everyone has their own
+   * player): nothing is published or followed, and it starts by itself.
+   */
+  personal?: boolean;
 }) {
   const { t } = useWorkspace();
   const p = t.player;
@@ -135,6 +141,7 @@ export function SyncedPlayer({
     roomId,
     roomUrl,
     onEnded,
+    personal,
   });
   useEffect(() => {
     latest.current = {
@@ -144,6 +151,7 @@ export function SyncedPlayer({
       roomId,
       roomUrl,
       onEnded,
+      personal,
     };
   });
   const suppressUntil = useRef(0);
@@ -199,7 +207,7 @@ export function SyncedPlayer({
 
   const publish = async (state: "playing" | "paused") => {
     const target = player.current;
-    if (!target) return;
+    if (!target || latest.current.personal) return;
     inFlight.current += 1;
     try {
       const position = Math.max(0, await target.time());
@@ -320,6 +328,12 @@ export function SyncedPlayer({
         setLive(!!adapter.live?.());
         setCanVolume(!!adapter.volume);
         setReady(true);
+        // A track picked for oneself plays at once (a blocked autoplay
+        // shows the usual button).
+        if (latest.current.personal)
+          void adapter.play().then((started) => {
+            if (!started && alive) setBlocked(true);
+          });
       })
       .catch(() => {
         if (!alive) return;
@@ -496,13 +510,15 @@ export function SyncedPlayer({
         )}
       </div>
       <p className="sync-status" role="status">
-        {canControl
-          ? p.syncHost
-          : playback
-            ? blocked
-              ? p.syncBlocked
-              : p.syncFollower
-            : p.syncWaiting}
+        {personal
+          ? t.network.playingForMe
+          : canControl
+            ? p.syncHost
+            : playback
+              ? blocked
+                ? p.syncBlocked
+                : p.syncFollower
+              : p.syncWaiting}
       </p>
       {live && !broken && <p className="sync-status">{p.streamLive}</p>}
       {refused && (

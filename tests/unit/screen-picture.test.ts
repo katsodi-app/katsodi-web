@@ -29,8 +29,8 @@ describe("screen picture", () => {
   it("finds an upright phone screen inside a sideways frame", () => {
     const reading = readFrame(frame(100, 50, [40, 0, 60, 50]), 100, 50);
     const crop = barsCrop(reading, 100, 50)!;
-    expect(crop.x).toBeCloseTo(0.4);
-    expect(crop.w).toBeCloseTo(0.2);
+    expect(crop.x).toBeCloseTo(0.405);
+    expect(crop.w).toBeCloseTo(0.19);
     expect(crop.h).toBe(1);
     expect(reading.colors![1]).toEqual([200, 100, 50]);
   });

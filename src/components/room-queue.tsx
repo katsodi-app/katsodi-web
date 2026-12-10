@@ -47,12 +47,14 @@ function QueueRow({
   canHost,
   canRemove,
   onChanged,
+  own,
 }: {
   item: QueueItem;
   roomId: string;
   canHost: boolean;
   canRemove: boolean;
   onChanged: () => void;
+  own?: OwnMusic;
 }) {
   const { t } = useWorkspace();
   const n = t.network;
@@ -71,7 +73,7 @@ function QueueRow({
   const details = useMediaPreview(roomId, info ? item.url : "");
   const infoId = `queue-info-${item.id}`;
   return (
-    <li className="queue-row">
+    <li className={`queue-row${own?.playing === item.id ? " is-mine" : ""}`}>
       <span className="queue-icon" aria-hidden="true">
         <ListMusic size={16} />
       </span>
@@ -92,19 +94,32 @@ function QueueRow({
       >
         <KIcon name="info" size={15} filled={info} />
       </button>
-      {canHost && (
-        <form action={play}>
-          <input type="hidden" name="room" value={roomId} />
-          <input type="hidden" name="item" value={item.id} />
-          <button
-            className="queue-action"
-            disabled={playing}
-            aria-label={n.queuePlay}
-            title={n.queuePlay}
-          >
-            <Play size={15} />
-          </button>
-        </form>
+      {own ? (
+        <button
+          type="button"
+          className="queue-action"
+          aria-label={own.playing === item.id ? n.playingForMe : n.playForMe}
+          aria-pressed={own.playing === item.id}
+          title={own.playing === item.id ? n.playingForMe : n.playForMe}
+          onClick={() => own.play(item)}
+        >
+          <Play size={15} />
+        </button>
+      ) : (
+        canHost && (
+          <form action={play}>
+            <input type="hidden" name="room" value={roomId} />
+            <input type="hidden" name="item" value={item.id} />
+            <button
+              className="queue-action"
+              disabled={playing}
+              aria-label={n.queuePlay}
+              title={n.queuePlay}
+            >
+              <Play size={15} />
+            </button>
+          </form>
+        )
       )}
       {canRemove && (
         <form action={remove}>
@@ -131,6 +146,17 @@ function QueueRow({
   );
 }
 
+/**
+ * A music room where everyone plays for themselves (migration 3400): the
+ * queue is shared, but playing a track only starts it on this device.
+ */
+export type OwnMusic = {
+  /** The queue item playing here, if it came from the queue. */
+  playing: string | null;
+  play: (item: QueueItem) => void;
+  next: () => void;
+};
+
 export function RoomQueue({
   roomId,
   queue,
@@ -140,7 +166,10 @@ export function RoomQueue({
   format = "video",
   onUseScreen,
   onUseBrowser,
+  own,
 }: {
+  /** Set in a music room where everyone plays for themselves. */
+  own?: OwnMusic;
   roomId: string;
   queue: QueueItem[];
   canHost: boolean;
@@ -296,17 +325,29 @@ export function RoomQueue({
             </button>
           </form>
         )}
-        {canSwitch && queue.length > 0 && (
-          <form action={playNext}>
-            <input type="hidden" name="room" value={roomId} />
-            <button
-              className="button button-secondary button-small"
-              disabled={starting}
-            >
-              <SkipForward size={15} />
-              {n.queuePlayNext}
-            </button>
-          </form>
+        {own && queue.length > 0 ? (
+          <button
+            type="button"
+            className="button button-secondary button-small"
+            onClick={own.next}
+          >
+            <SkipForward size={15} />
+            {n.queuePlayNext}
+          </button>
+        ) : (
+          canSwitch &&
+          queue.length > 0 && (
+            <form action={playNext}>
+              <input type="hidden" name="room" value={roomId} />
+              <button
+                className="button button-secondary button-small"
+                disabled={starting}
+              >
+                <SkipForward size={15} />
+                {n.queuePlayNext}
+              </button>
+            </form>
+          )
         )}
       </div>
       {next.status === "error" && <ActionStatus result={next} />}
@@ -321,6 +362,7 @@ export function RoomQueue({
               canHost={canSwitch}
               canRemove={canHost || item.added_by === userId}
               onChanged={onChanged}
+              own={own}
             />
           ))}
         </ol>
@@ -328,7 +370,13 @@ export function RoomQueue({
         <p className="queue-empty">{n.queueEmpty}</p>
       )}
       <p className="queue-hint">
-        {music ? n.musicRoomHint : canHost ? n.queueAuto : n.queueMemberHint}
+        {own
+          ? n.ownMusicHint
+          : music
+            ? n.musicRoomHint
+            : canHost
+              ? n.queueAuto
+              : n.queueMemberHint}
       </p>
     </div>
   );

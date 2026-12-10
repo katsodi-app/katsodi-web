@@ -1947,3 +1947,70 @@ polyline.demo-highlighter {
   margin: 0;
   font-size: inherit;
 }
+
+/* Music rooms: shared player or everyone their own (migration 3400). */
+.music-mode-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+}
+.music-mode-setting > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.music-mode-setting small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.music-mode-setting > div {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+}
+.music-mode-setting button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.music-mode-setting button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.music-mode-setting button:disabled {
+  cursor: default;
+}
+.music-mode-setting button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.music-mode-setting .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.queue-row.is-mine {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.queue-row.is-mine .queue-action[aria-pressed="true"] {
+  color: var(--primary);
+}
+.own-music-hint {
+  margin: 0;
+}

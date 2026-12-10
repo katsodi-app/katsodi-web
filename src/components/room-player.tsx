@@ -27,6 +27,11 @@ export type PlayerSync = {
   canControl: boolean;
   /** Host only: the synced player reached the end of the media. */
   onEnded?: () => void;
+  /**
+   * A music room where everyone plays for themselves: the same player, but
+   * nothing is sent to or taken from the room; it starts on its own.
+   */
+  personal?: boolean;
 };
 export function RoomPlayer({
   url,
@@ -117,7 +122,7 @@ export function RoomPlayer({
             : resolution.kind === "stream"
               ? p.stream
               : resolution.kind === "iframe" || resolution.kind === "video"
-              ? p.embedded
+                ? p.embedded
                 : resolution.kind === "discover"
                   ? p.discovery
                   : p.notAvailable}
@@ -155,7 +160,7 @@ export function RoomPlayer({
       (resolution.kind === "iframe" || resolution.kind === "stream") ? (
         <ExternalMedia provider={hostLabel(resolution.src)}>
           <SyncedPlayer
-            key={`${resolution.src}:${sync.canControl}`}
+            key={`${resolution.src}:${sync.canControl}:${!!sync.personal}`}
             kind={kind}
             src={resolution.src}
             roomId={roomId}
@@ -164,6 +169,7 @@ export function RoomPlayer({
             receivedAt={sync.receivedAt}
             canControl={sync.canControl}
             onEnded={sync.onEnded}
+            personal={sync.personal}
           />
         </ExternalMedia>
       ) : resolution.kind === "iframe" ? (

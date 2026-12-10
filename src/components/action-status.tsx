@@ -22,6 +22,7 @@ export function ActionStatus({ result }: { result: ActionResult }) {
     importNotFound: n.importNotFound,
     importEmpty: n.importEmpty,
     musicOnly: n.musicOnly,
+    musicModeUnavailable: n.musicModeUnavailable,
   };
   if (result.code && special[result.code])
     return (

@@ -22,6 +22,8 @@ export const networkRoomRecord = z.object({
   // Room lifecycle (migration 2000); absent before it is applied.
   last_occupied_at: z.string().nullable().optional(),
   inactive_at: z.string().nullable().optional(),
+  // Music rooms: one shared player, or each member's own (migration 3400).
+  music_mode: z.enum(["synced", "own"]).optional(),
 });
 const memberRecord = z.object({
   user_id: z.string(),

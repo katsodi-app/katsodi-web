@@ -7,6 +7,7 @@ import {
   LockKeyhole,
   Check,
   AudioLines,
+  Radio,
 } from "lucide-react";
 import { fandomAssets } from "@/data/editorial";
 import music from "@/data/music-top150.json";
@@ -147,6 +148,48 @@ export function RoomVisibilityPicker({
           </label>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Music rooms: one shared player, or each member's own. Nothing is chosen
+ * at first: the room cannot be created until one is (migration 3400).
+ */
+export function MusicModePicker({
+  value,
+  onChange,
+}: {
+  value: "" | "synced" | "own";
+  onChange: (value: "synced" | "own") => void;
+}) {
+  const { t } = useWorkspace();
+  const s = t.roomStudio;
+  return (
+    <fieldset className="studio-visibility studio-music-mode">
+      <legend>{s.musicMode}</legend>
+      <div>
+        {(["synced", "own"] as const).map((mode) => (
+          <label key={mode} className={value === mode ? "is-selected" : ""}>
+            <input
+              name="musicMode"
+              type="radio"
+              value={mode}
+              checked={value === mode}
+              onChange={() => onChange(mode)}
+              required
+            />
+            {mode === "synced" ? <Radio size={20} /> : <Headphones size={20} />}
+            <span>
+              <strong>{mode === "synced" ? s.musicModeSynced : s.musicModeOwn}</strong>
+              <small>
+                {mode === "synced" ? s.musicModeSyncedHint : s.musicModeOwnHint}
+              </small>
+            </span>
+          </label>
+        ))}
+      </div>
+      {value === "" && <p className="form-hint">{s.musicModeRequired}</p>}
     </fieldset>
   );
 }

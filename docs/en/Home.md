@@ -89,6 +89,7 @@ Each feature is a note made from [[docs/en/Features/Feature Template]]: status, 
 > - [[docs/en/Features/Music Player]]
 > - [[docs/en/Features/Music Discovery]]
 > - [[docs/en/Features/Music Rooms]] — full queues, access checks before import and visible creation errors.
+> - [[docs/en/Features/Music Room Mode]] — a shared player or everyone their own; chosen at creation, moderators switch it.
 > - [[docs/en/Features/Music Activation]]
 > - [[docs/en/Features/Top 150 Music]]
 

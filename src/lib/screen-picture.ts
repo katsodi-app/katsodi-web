@@ -95,10 +95,12 @@ export function barsCrop(
 ): Crop | null {
   const box = reading.box;
   if (!box) return null;
-  const leftBar = box.left / width;
-  const rightBar = (width - box.right) / width;
-  const topBar = box.top / height;
-  const bottomBar = (height - box.bottom) / height;
+  // Half a sample pixel inside the picture: the sample's edge pixel is
+  // part bar, and a sliver of bar would show as a dark line.
+  const leftBar = (box.left + 0.5) / width;
+  const rightBar = (width - box.right + 0.5) / width;
+  const topBar = (box.top + 0.5) / height;
+  const bottomBar = (height - box.bottom + 0.5) / height;
   const sides =
     Math.min(leftBar, rightBar) >= MIN_BAR &&
     Math.abs(leftBar - rightBar) <= SYMMETRY;

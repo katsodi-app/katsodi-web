@@ -480,6 +480,59 @@ const roomCopy = {
     chatHideBotsHint: "Ukryj wiadomości botów w tym czacie (tylko u ciebie)",
   },
 } as const;
+/**
+ * Music rooms' mode (migration 3400): one shared player or everyone their
+ * own. The room creation form (roomStudio), the room (network) and the apps
+ * (native) use these keys with one wording.
+ */
+const musicModeCopy = {
+  ru: {
+    musicMode: "Как играет музыка",
+    musicModeRequired: "Выбери, как в комнате играет музыка.",
+    musicModeSynced: "Общий плеер",
+    musicModeSyncedHint: "Все слышат один трек в одно и то же время",
+    musicModeOwn: "У каждого свой",
+    musicModeOwnHint: "Каждый включает себе любые треки, общая только очередь",
+    musicModeUnavailable: "Режим «у каждого свой» ещё не включён на сервере (нужна миграция 3400).",
+    musicModeSetting: "Музыка в комнате",
+    musicModeSettingHint: "Владелец и модераторы могут переключить режим в любой момент.",
+    playForMe: "Включить себе",
+    playingForMe: "Играет у тебя",
+    ownMusicHint: "Здесь у каждого свой плеер: выбери трек в очереди — он заиграет только у тебя.",
+    ownMusicEmpty: "Добавь трек в очередь или выбери из неё, чтобы послушать.",
+  },
+  en: {
+    musicMode: "How music plays",
+    musicModeRequired: "Choose how music plays in the room.",
+    musicModeSynced: "Shared player",
+    musicModeSyncedHint: "Everyone hears the same track at the same moment",
+    musicModeOwn: "Everyone their own",
+    musicModeOwnHint: "Each person plays any track for themselves; only the queue is shared",
+    musicModeUnavailable: "“Everyone their own” is not enabled on the server yet (migration 3400 is needed).",
+    musicModeSetting: "Music in the room",
+    musicModeSettingHint: "The owner and moderators can switch it at any time.",
+    playForMe: "Play for me",
+    playingForMe: "Playing for you",
+    ownMusicHint: "Everyone has their own player here: pick a track in the queue and it plays only for you.",
+    ownMusicEmpty: "Add a track to the queue or pick one from it to listen.",
+  },
+  pl: {
+    musicMode: "Jak gra muzyka",
+    musicModeRequired: "Wybierz, jak w pokoju gra muzyka.",
+    musicModeSynced: "Wspólny odtwarzacz",
+    musicModeSyncedHint: "Wszyscy słyszą ten sam utwór w tej samej chwili",
+    musicModeOwn: "Każdy swój",
+    musicModeOwnHint: "Każdy włącza sobie dowolne utwory, wspólna jest tylko kolejka",
+    musicModeUnavailable: "Tryb „każdy swój” nie jest jeszcze włączony na serwerze (potrzebna migracja 3400).",
+    musicModeSetting: "Muzyka w pokoju",
+    musicModeSettingHint: "Właściciel i moderatorzy mogą zmienić tryb w każdej chwili.",
+    playForMe: "Włącz dla mnie",
+    playingForMe: "Gra u ciebie",
+    ownMusicHint: "Tu każdy ma swój odtwarzacz: wybierz utwór z kolejki, a zagra tylko u ciebie.",
+    ownMusicEmpty: "Dodaj utwór do kolejki albo wybierz go z niej, aby posłuchać.",
+  },
+};
+
 export const messages = {
   ru: {
     landing: {
@@ -643,6 +696,7 @@ export const messages = {
         "Создайте комнату или присоединяйтесь к сообществу: идеи, новости и компания для ваших любимых историй.",
     },
     roomStudio: {
+      ...musicModeCopy.ru,
       eyebrow: "ТВОЁ ПРОСТРАНСТВО",
       title: "Хороший вечер начинается здесь.",
       hint: "Выбери настроение, добавь ссылку и собери свою компанию.",
@@ -1335,6 +1389,7 @@ export const messages = {
         "Ссылки открываются в сервисе-источнике. Плеер и синхронизация ещё не подключены.",
     },
     network: {
+      ...musicModeCopy.ru,
       ...mediaCopy.ru,
       ...roomCopy.ru,
       roomSpace: "ТВОЯ КОМНАТА",
@@ -1795,6 +1850,7 @@ export const messages = {
       restartNeeded: "Изменение вступит в силу после перезапуска Katsodi.",
     },
     native: {
+      ...musicModeCopy.ru,
       ...mediaCopy.ru,
       ...roomCopy.ru,
       navExplore: "Исследовать",
@@ -3065,6 +3121,7 @@ export const messages = {
         "Create a room or join the community for ideas, updates and company for your favourite stories.",
     },
     roomStudio: {
+      ...musicModeCopy.en,
       eyebrow: "YOUR OWN SPACE",
       title: "A good evening starts here.",
       hint: "Choose a mood, add a link and bring your people together.",
@@ -3753,6 +3810,7 @@ export const messages = {
         "Links open on the original service. Playback and sync are not connected yet.",
     },
     network: {
+      ...musicModeCopy.en,
       ...mediaCopy.en,
       ...roomCopy.en,
       roomSpace: "YOUR ROOM",
@@ -4214,6 +4272,7 @@ export const messages = {
       restartNeeded: "The change takes effect after you restart Katsodi.",
     },
     native: {
+      ...musicModeCopy.en,
       ...mediaCopy.en,
       ...roomCopy.en,
       navExplore: "Explore",
@@ -5489,6 +5548,7 @@ export const messages = {
         "Utwórz pokój albo dołącz do społeczności po pomysły, nowości i towarzystwo do ulubionych historii.",
     },
     roomStudio: {
+      ...musicModeCopy.pl,
       eyebrow: "TWOJA WŁASNA PRZESTRZEŃ",
       title: "Dobry wieczór zaczyna się tutaj.",
       hint: "Wybierz nastrój, dodaj link i zbierz swoich ludzi.",
@@ -6187,6 +6247,7 @@ export const messages = {
         "Linki otwierają się w oryginalnym serwisie. Odtwarzanie i synchronizacja nie są jeszcze podłączone.",
     },
     network: {
+      ...musicModeCopy.pl,
       ...mediaCopy.pl,
       ...roomCopy.pl,
       roomSpace: "TWÓJ POKÓJ",
@@ -6654,6 +6715,7 @@ export const messages = {
       restartNeeded: "Zmiana zadziała po ponownym uruchomieniu Katsodi.",
     },
     native: {
+      ...musicModeCopy.pl,
       ...mediaCopy.pl,
       ...roomCopy.pl,
       navExplore: "Odkrywaj",
