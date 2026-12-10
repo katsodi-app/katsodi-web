@@ -135,3 +135,7 @@ Release builds talk only to `https://katsodi.watch` over https; clear text is al
 - [[docs/en/Architecture]]
 - [[docs/en/Features/Native Desktop Client]]
 - [[docs/en/Features/Native API Server]]
+
+## Rotation while sharing the screen (2026-12-09)
+
+The screen capture was sized once, by the orientation when sharing began: a phone turned sideways reached viewers as a narrow strip inside an upright frame. `DemoPresenter` now listens for the main display's rotation (`DisplayManager`, which also hears a rotation in the other app being shared) and resizes the capture (`changeCaptureFormat`) by the same quality plan; the website and the PC fit the view to the frame's shape on their own. Not yet checked on a device. Related: [[docs/en/Features/Shared Playback]].

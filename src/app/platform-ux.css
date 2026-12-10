@@ -587,6 +587,13 @@
   vertical-align: -3px;
   color: var(--muted-foreground);
 }
+.settings-card .settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .settings-card .settings-note {
   margin-top: 8px;
   font-size: 12px;

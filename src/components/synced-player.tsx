@@ -26,6 +26,7 @@ import {
 import { useWorkspace } from "./workspace-provider";
 import { KIcon } from "./icons/k-icon";
 import { STREAM_PAGE } from "@/lib/stream-page";
+import { seconds, syncLog, syncLogSample } from "@/lib/sync-log";
 
 /** Programmatic changes are ignored as user actions for this long. */
 const SUPPRESS_MS = 2500;
@@ -176,6 +177,7 @@ export function SyncedPlayer({
   const rate = useRef(1);
   const setRate = (value: number) => {
     if (value === rate.current) return;
+    syncLog(`do speed ${seconds(value)}`);
     rate.current = value;
     player.current?.rate?.(value);
   };
@@ -201,6 +203,7 @@ export function SyncedPlayer({
     inFlight.current += 1;
     try {
       const position = Math.max(0, await target.time());
+      syncLog(`do publish ${state} ${seconds(position)}`);
       const form = new FormData();
       form.set("room", latest.current.roomId);
       form.set("source", latest.current.roomUrl);
@@ -238,6 +241,9 @@ export function SyncedPlayer({
     // host's own state can come back with a room refresh before the publish
     // call returns; suppressing then would swallow the host's next seek.
     if (!needsSeek && !needsState) return;
+    syncLog(
+      `do ${needsSeek ? `seek ${seconds(expected + (state.state === "playing" ? lead.current : 0))}, ` : ""}${state.state === "playing" ? "play" : "pause"} after room (player ${seconds(current)}, room ${seconds(expected)}, host ${latest.current.canControl})`,
+    );
     suppressUntil.current = Date.now() + SUPPRESS_MS;
     command(state.state === "playing");
     if (needsSeek) {
@@ -333,6 +339,10 @@ export function SyncedPlayer({
   // state from a previous visit).
   const version = playback?.updated_at;
   useEffect(() => {
+    if (version && playback)
+      syncLog(
+        `room ${playback.state} at ${seconds(playback.position)} (changed ${version})`,
+      );
     if (!ready || !version || own.current.has(version)) return;
     // The host's own state can arrive before its publish call returns, and an
     // older state after it; neither moves the host.
@@ -353,6 +363,11 @@ export function SyncedPlayer({
       const playing = target.playing();
       const last = lastSample.current;
       lastSample.current = { position, at, playing };
+      syncLogSample(() => {
+        const { playback: room, receivedAt: got } = latest.current;
+        const where = room ? expectedPosition(room, at - got) : null;
+        return `player ${playing ? "playing" : "paused"} at ${seconds(position)} room ${seconds(where)} gap ${seconds(where === null ? null : where - position)} speed ${seconds(rate.current)}`;
+      });
       const changed = !!last && last.playing !== playing;
       // A member's play or pause after the player had reached the room's state
       // is undone even right after a sync.
@@ -387,6 +402,9 @@ export function SyncedPlayer({
       if (!roomPlaying) {
         // A member's seek while the room is paused goes back to its frame.
         if (!canControl && jumped && drifted(position, expected, true)) {
+          syncLog(
+            `do seek ${seconds(expected)} after player (member moved a paused room)`,
+          );
           suppressUntil.current = Date.now() + SUPPRESS_MS;
           target.seek(expected);
         }
@@ -406,6 +424,9 @@ export function SyncedPlayer({
         if (!memberSeek && at - lastFix.current < fixGap(misses.current))
           return;
         lastFix.current = at;
+        syncLog(
+          `do seek ${seconds(expected + lead.current)} after player (gap ${seconds(drift)}, misses ${misses.current}, member seek ${memberSeek})`,
+        );
         suppressUntil.current = Date.now() + SUPPRESS_MS;
         command(true);
         measureLead.current = true;

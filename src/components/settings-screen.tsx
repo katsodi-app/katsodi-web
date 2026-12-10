@@ -13,7 +13,11 @@ import { useWorkspace } from "./workspace-provider";
 import { LanguagePicker } from "./language-picker";
 import { ThemePicker } from "./theme-picker";
 import { PageIntro } from "./page-design";
-import { InstallSettings, PerformanceSettings } from "./platform-settings";
+import {
+  InstallSettings,
+  PerformanceSettings,
+  SyncLogSettings,
+} from "./platform-settings";
 
 export function SettingsScreen() {
   const { t, clear, ready } = useWorkspace();
@@ -66,6 +70,7 @@ export function SettingsScreen() {
             </section>
             <PerformanceSettings />
             <InstallSettings />
+            <SyncLogSettings />
             <section id="local-storage" className="settings-danger">
               <div>
                 <h2>{t.storage}</h2>

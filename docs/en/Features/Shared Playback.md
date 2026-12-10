@@ -63,3 +63,9 @@ With Realtime signals enabled, host actions should reach members in about a seco
 - [[docs/en/Features/Room Player]]
 - [[docs/en/Features/Room Chat]]
 - [[docs/en/Backend Setup]]
+
+## Apps ran ahead, sync log (2026-12-09)
+
+`get_room_playback` already returns the position moved on to its response time. Android and Windows/Linux added the time since `updated_at` once more: a member on an app ran ahead by the time since the host's last action (a minute later, by a minute) and jumped forward with catch-up seeks. The apps now take the position as it is, as the website does (`expectedPosition`). Tests: Android `TimelineTest`, `MediaRulesTest`.
+
+A sync log for support: Settings → Sync log on the website (`src/lib/sync-log.ts`) and on Android (`SyncLog`). While it is on, the room player writes every half second its position, where it reckons the room is, the gap and the speed, and every action (seek, pause, speed, publish) with what led to it. Times are UTC, so two devices' logs line up. Lines stay in memory only (the last 1500), with no rooms, links or names; "Copy log" puts them on the clipboard. The Windows/Linux client has no log yet. Related: [[docs/en/Features/Native Android Client]].

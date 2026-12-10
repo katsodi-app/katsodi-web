@@ -1,6 +1,12 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download, Gauge } from "lucide-react";
+import { Download, Gauge, ScrollText } from "lucide-react";
+import {
+  setSyncLog,
+  subscribeSyncLog,
+  syncLogEnabled,
+  syncLogText,
+} from "@/lib/sync-log";
 import { desktopCapabilities, isDesktopShell } from "@/lib/platform/desktop";
 import {
   installState,
@@ -102,6 +108,54 @@ export function PerformanceSettings() {
           </option>
         ))}
       </select>
+    </section>
+  );
+}
+
+/**
+ * Settings: the sync diagnostic log for support (lib/sync-log.ts): on or
+ * off, and a copy of what it holds.
+ */
+export function SyncLogSettings() {
+  const { t } = useWorkspace();
+  const n = t.native;
+  const on = useSyncExternalStore(subscribeSyncLog, syncLogEnabled, () => false);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const header = `Katsodi web, ${navigator.userAgent}, UTC times`;
+    try {
+      await navigator.clipboard.writeText(syncLogText(header));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <section id="sync-log">
+      <div>
+        <h2>
+          <ScrollText size={17} aria-hidden="true" /> {n.syncLogTitle}
+        </h2>
+        <p>{n.syncLogHint}</p>
+        {copied && (
+          <p className="settings-note" role="status">
+            {n.syncLogCopied}
+          </p>
+        )}
+      </div>
+      <div className="settings-actions">
+        <select
+          aria-label={n.syncLogTitle}
+          value={on ? "on" : "off"}
+          onChange={(event) => setSyncLog(event.target.value === "on")}
+        >
+          <option value="off">{n.syncLogOff}</option>
+          <option value="on">{n.syncLogOn}</option>
+        </select>
+        <button type="button" onClick={copy}>
+          {n.syncLogCopy}
+        </button>
+      </div>
     </section>
   );
 }
