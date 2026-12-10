@@ -105,3 +105,16 @@ The active fullscreen demo fits the available width and height. The presenter si
 The blue capture border and stop-sharing bar are browser-owned; Katsodi neither hides them nor promises their absence. See [Chrome Region Capture documentation](https://developer.chrome.com/docs/web-platform/region-capture/). The separate-window choice avoids cropping the current tab while preserving browser capture indicators. Verification and live-test limitations: [[TASKS]].
 
 Gray side bands during captured-tab fullscreen are a separate case: Chromium applies [special fullscreen handling](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/chrome/browser/ui/exclusive_access/fullscreen_controller.h) to captured tabs. An active in-app presenter expands the room across the page viewport instead of requesting native fullscreen; playback, annotations and the crop target keep the same DOM elements. Shell behavior is documented in [[docs/en/Features/Platform UX]].
+
+## Device frames, ambient light and phone sound (2026-12-10)
+
+A shared screen no longer sits in a black box. About once a second the site takes a small copy of the frame (96 px wide; nothing is kept or sent) and uses it twice.
+
+- **No black bars.** A phone held upright may send sideways frames with black bars at the sides. When the bars are even on both sides and wider than 4%, three matching samples cut them off and the view takes the picture's own shape. A dark scene at one edge is left alone, and picture appearing in the cut-off part brings the whole frame back at once. Drawings and remote control still use the whole frame's coordinates.
+- **Ambient light.** The average colors of the picture's left, middle and right thirds become blurred light on the dark stage behind it. Low resource mode drops the blur.
+
+The frame follows the source: the Android app names its track `demo-phone`, and such a share, or any upright one, gets a thin phone frame rounded by its short side. Everything else gets a monitor frame with a small stand. Frames are drawn outside the picture and cover nothing.
+
+The shared browser ([[docs/en/Features/Shared Browser]]) appears as a minimal browser window on the same kind of stage. Its page comes in Hyperbeam's frame, whose pixels the site cannot read, so its light uses the room's colors.
+
+Phone sound. Android silences audio capture for an app in the background unless its foreground service has the microphone type. LiveKit's service declares only mediaProjection, so the sound stopped as soon as the presenter switched to the app being shown. The app now runs its own `DemoService` with `mediaProjection|microphone`; the microphone type is added only when sound is shared and permission is granted. Client notes: [[docs/en/Features/Native Android Client]].

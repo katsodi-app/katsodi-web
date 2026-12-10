@@ -405,7 +405,13 @@ async function openFixture(
     const media = detectMedia(url);
     const details =
       media.provider === "youtube"
-        ? { title: "Shared video", author: "Katsodi", thumbnail: null, provider: "YouTube", duration: null }
+        ? {
+            title: "Shared video",
+            author: "Katsodi",
+            thumbnail: null,
+            provider: "YouTube",
+            duration: null,
+          }
         : null;
     // A direct stream: the server's scan finds it encrypted (see media-scan).
     if (media.status === "stream")
@@ -444,7 +450,9 @@ async function openFixture(
           },
         },
       });
-    return route.fulfill({ json: { ok: true, media: { ...media, details, scan: null } } });
+    return route.fulfill({
+      json: { ok: true, media: { ...media, details, scan: null } },
+    });
   });
   await page.route("**/test-chat-action", async (route) => {
     const form = await new Response(
@@ -1816,10 +1824,9 @@ test("members queue links; the host plays the next one, which becomes the source
   // Blocked: no player is invented, the next step is the site itself.
   await input.fill("https://www.dailymotion.com/video/x8abcd");
   await expect(preview).toContainText("не разрешает показывать свой плеер");
-  await expect(preview.getByRole("link", { name: "Открыть на сайте" })).toHaveAttribute(
-    "href",
-    "https://www.dailymotion.com/video/x8abcd",
-  );
+  await expect(
+    preview.getByRole("link", { name: "Открыть на сайте" }),
+  ).toHaveAttribute("href", "https://www.dailymotion.com/video/x8abcd");
   await expect(add).toBeDisabled();
   // Invalid: answered locally, nothing is sent.
   const asked = mediaPreviews.length;
@@ -1829,11 +1836,23 @@ test("members queue links; the host plays the next one, which becomes the source
   expect(mediaPreviews.length).toBe(asked);
   // A stream is described from its manifest and never offered for the queue.
   await input.fill("https://cdn.example-media.net/v/master.m3u8");
-  await expect(preview).toContainText("Защищённый поток с cdn.example-media.net");
+  await expect(preview).toContainText(
+    "Защищённый поток с cdn.example-media.net",
+  );
   const facts = preview.locator(".media-preview-scan li");
-  await expect(facts).toContainText(["HLS", "По запросу", "10:34", "Качеств: 4", "1080p", "Субтитры", "SAMPLE-AES"]);
+  await expect(facts).toContainText([
+    "HLS",
+    "По запросу",
+    "10:34",
+    "Качеств: 4",
+    "1080p",
+    "Субтитры",
+    "SAMPLE-AES",
+  ]);
   await expect(preview).toContainText("Katsodi не запрашивает ключи");
-  await expect(preview.getByRole("link", { name: "Открыть на сайте" })).toHaveCount(0);
+  await expect(
+    preview.getByRole("link", { name: "Открыть на сайте" }),
+  ).toHaveCount(0);
   await expect(add).toBeDisabled();
   await page
     .locator(".room-side")
@@ -2255,9 +2274,7 @@ test("phones without screen capture cannot launch a demo and are told why", asyn
     "title",
     /С телефона демо пока не запустить/,
   );
-  await page
-    .getByRole("button", { name: "Показ экрана", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Показ экрана", exact: true }).click();
   await expect(
     page
       .getByRole("note")
@@ -3024,7 +3041,9 @@ test("fullscreen shared stages and voice adapt to the available screen", async (
               parseFloat(getComputedStyle(main).paddingBottom) -
               content.bottom,
             // The chat reaches the bottom of the sidebar (composer last).
-            chatInside: !composer || composer.getBoundingClientRect().bottom <= sideBox.bottom + 1,
+            chatInside:
+              !composer ||
+              composer.getBoundingClientRect().bottom <= sideBox.bottom + 1,
           };
         });
       expect(geometry.overflow).toBe(false);
@@ -3941,6 +3960,116 @@ test("fullscreen viewer preserves incoming video aspect and annotation bounds", 
     .toBeCloseTo(2, 2);
 });
 
+test("a phone's sideways frame with bars shows only its picture, in a phone frame lit by its colors", async ({
+  page,
+}) => {
+  const room = seed();
+  room.demo = liveDemo(friend);
+  await page.addInitScript(() => {
+    Reflect.set(window, "__screenViewer", true);
+    // An upright phone screen inside a sideways frame: bars left and right.
+    Reflect.set(window, "__screenPicture", {
+      width: 2400,
+      height: 1080,
+      inset: { x: 0.39, y: 0 },
+      left: "#d02020",
+      right: "#2040e0",
+      name: "demo-phone",
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFixture(page, true, room);
+  const screen = page.locator(".demo-screen");
+  await expect(screen).toHaveClass(/is-phone/);
+  // Three steady samples about a second apart cut the bars off.
+  await expect
+    .poll(
+      async () => {
+        const box = await screen.boundingBox();
+        return box!.width / box!.height;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeCloseTo((2400 * 0.22) / 1080, 1);
+  const picture = await page.locator(".demo-canvas").evaluate((canvas) => {
+    const area = canvas.getBoundingClientRect();
+    const shown = canvas.querySelector(".demo-screen")!.getBoundingClientRect();
+    const overlay = canvas
+      .querySelector(".demo-overlay")!
+      .getBoundingClientRect();
+    return {
+      inside:
+        shown.left >= area.left &&
+        shown.right <= area.right &&
+        shown.top >= area.top &&
+        shown.bottom <= area.bottom,
+      // Drawings keep the whole frame's coordinates.
+      overlayRatio: overlay.width / overlay.height,
+      left: getComputedStyle(canvas).getPropertyValue("--ambient-1").trim(),
+      right: getComputedStyle(canvas).getPropertyValue("--ambient-3").trim(),
+    };
+  });
+  expect(picture.inside).toBe(true);
+  expect(picture.overlayRatio).toBeCloseTo(2400 / 1080, 1);
+  const [lr, , lb] = picture.left.split(" ").map(Number);
+  const [rr, , rb] = picture.right.split(" ").map(Number);
+  expect(lr).toBeGreaterThan(lb);
+  expect(rb).toBeGreaterThan(rr);
+  await page.screenshot({ path: ".local/ux-audit/demo-phone-frame.png" });
+  // Fullscreen with the chat beside it: the same shape, inside the stage.
+  await page
+    .getByRole("button", { name: "На весь экран", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".room-fullscreen")).toHaveClass(/is-fullscreen/);
+  await expect
+    .poll(async () => {
+      const box = await screen.boundingBox();
+      return box!.width / box!.height;
+    })
+    .toBeCloseTo((2400 * 0.22) / 1080, 1);
+  const full = await page.locator(".demo-canvas").evaluate((canvas) => {
+    const area = canvas.getBoundingClientRect();
+    const shown = canvas.querySelector(".demo-screen")!.getBoundingClientRect();
+    return {
+      inside: shown.top >= area.top && shown.bottom <= area.bottom,
+      fills: shown.height / area.height,
+    };
+  });
+  expect(full.inside).toBe(true);
+  expect(full.fills).toBeGreaterThan(0.75);
+  await page.screenshot({ path: ".local/ux-audit/demo-phone-fullscreen.png" });
+});
+
+test("a computer's screen shows whole in a monitor frame", async ({ page }) => {
+  const room = seed();
+  room.demo = liveDemo(friend);
+  await page.addInitScript(() => {
+    Reflect.set(window, "__screenViewer", true);
+    Reflect.set(window, "__screenPicture", {
+      width: 1920,
+      height: 1080,
+      inset: { x: 0, y: 0 },
+      left: "#1f8a4c",
+      right: "#e0a020",
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFixture(page, true, room);
+  const screen = page.locator(".demo-screen");
+  await expect(screen).toHaveClass(/is-monitor/);
+  await expect
+    .poll(async () => {
+      const box = await screen.boundingBox();
+      return box!.width / box!.height;
+    })
+    .toBeCloseTo(16 / 9, 1);
+  await page.waitForTimeout(3_000);
+  const box = await screen.boundingBox();
+  expect(box!.width / box!.height).toBeCloseTo(16 / 9, 1);
+  await page.screenshot({ path: ".local/ux-audit/demo-monitor-frame.png" });
+});
+
 test("in-app sharing stops rather than publish an uncropped tab", async ({
   page,
 }) => {
@@ -3988,7 +4117,9 @@ test("the player keeps its height when the stage has a switcher and a source for
   const frame = page.locator(".room-player-frame");
   await expect(frame).toBeVisible();
   // The pane scrolls instead of squeezing the player into a strip.
-  const player = await page.locator(".stage-pane:not([hidden]) > .room-player").boundingBox();
+  const player = await page
+    .locator(".stage-pane:not([hidden]) > .room-player")
+    .boundingBox();
   const inner = await frame.boundingBox();
   expect(player!.height).toBeGreaterThanOrEqual(inner!.height);
   expect(inner!.height).toBeGreaterThan(200);
@@ -4008,7 +4139,9 @@ test("fullscreen covers the screen on phones without the Fullscreen API", async 
   const snapshot = seed();
   snapshot.room.url = "https://youtu.be/U6yqCZ0PQBE";
   await openFixture(page, true, snapshot);
-  await page.getByRole("button", { name: "На весь экран", exact: true }).click();
+  await page
+    .getByRole("button", { name: "На весь экран", exact: true })
+    .click();
   const root = page.locator(".room-fullscreen");
   await expect(root).toHaveAttribute("data-fullscreen-mode", "page");
   await expect(page.getByText("Полноэкранный режим недоступен")).toHaveCount(0);
@@ -4017,7 +4150,10 @@ test("fullscreen covers the screen on phones without the Fullscreen API", async 
   await expect(page.locator(".room-bar")).toBeHidden();
   const frame = await page.locator(".room-player-frame").boundingBox();
   expect(frame!.height).toBeGreaterThan(300);
-  const exit = page.getByRole("button", { name: "Выйти из полного экрана", exact: true });
+  const exit = page.getByRole("button", {
+    name: "Выйти из полного экрана",
+    exact: true,
+  });
   await exit.click();
   await expect(root).not.toHaveAttribute("data-fullscreen-mode", "page");
 });

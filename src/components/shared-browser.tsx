@@ -158,85 +158,92 @@ export function SharedBrowser({
   const shownUrl = (canHost && address) || browser.current_url || "";
   return (
     <section className="shared-browser" aria-label={n.browserTitle}>
-      <div className="browser-bar">
-        {canHost ? (
-          <>
-            <button
-              type="button"
-              className="browser-icon"
-              aria-label={n.browserBack}
-              title={n.browserBack}
-              disabled={!connected}
-              onClick={() => void client.current?.tabs.goBack()}
-            >
-              <ArrowLeft size={16} />
-            </button>
-            <button
-              type="button"
-              className="browser-icon"
-              aria-label={n.browserForward}
-              title={n.browserForward}
-              disabled={!connected}
-              onClick={() => void client.current?.tabs.goForward()}
-            >
-              <ArrowRight size={16} />
-            </button>
-            <button
-              type="button"
-              className="browser-icon"
-              aria-label={n.browserReload}
-              title={n.browserReload}
-              disabled={!connected}
-              onClick={() => void client.current?.tabs.reload()}
-            >
-              <RotateCw size={16} />
-            </button>
-            <form
-              className="browser-address"
-              onSubmit={(event) => {
-                event.preventDefault();
-                go(
-                  String(
-                    new FormData(event.currentTarget).get("address") || "",
-                  ),
-                );
-              }}
-            >
-              <label className="sr-only" htmlFor="browser-address">
-                {n.browserUrl}
-              </label>
-              <input
-                id="browser-address"
-                name="address"
-                key={shownUrl}
-                defaultValue={shownUrl}
-                inputMode="url"
-                maxLength={2048}
-                disabled={!connected}
-              />
-            </form>
-            <form action={end}>
-              <input type="hidden" name="room" value={roomId} />
-              <button
-                className="browser-icon"
-                aria-label={n.browserEnd}
-                title={n.browserEnd}
-                disabled={ending}
-              >
-                <X size={16} />
-              </button>
-            </form>
-          </>
-        ) : (
-          <p className="browser-address-readonly" aria-label={n.browserUrl}>
-            <Globe size={14} />
-            <span>{shownUrl || n.browserTitle}</span>
-          </p>
-        )}
+      {/* A minimal browser window on a softly lit stage. The page itself
+          comes from Hyperbeam's frame, whose pixels the room cannot read,
+          so the light is the room's own accent, not the page's colors. */}
+      <div className="browser-stage">
+        <div className="browser-window">
+          <div className="browser-bar">
+            {canHost ? (
+              <>
+                <button
+                  type="button"
+                  className="browser-icon"
+                  aria-label={n.browserBack}
+                  title={n.browserBack}
+                  disabled={!connected}
+                  onClick={() => void client.current?.tabs.goBack()}
+                >
+                  <ArrowLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="browser-icon"
+                  aria-label={n.browserForward}
+                  title={n.browserForward}
+                  disabled={!connected}
+                  onClick={() => void client.current?.tabs.goForward()}
+                >
+                  <ArrowRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="browser-icon"
+                  aria-label={n.browserReload}
+                  title={n.browserReload}
+                  disabled={!connected}
+                  onClick={() => void client.current?.tabs.reload()}
+                >
+                  <RotateCw size={16} />
+                </button>
+                <form
+                  className="browser-address"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    go(
+                      String(
+                        new FormData(event.currentTarget).get("address") || "",
+                      ),
+                    );
+                  }}
+                >
+                  <label className="sr-only" htmlFor="browser-address">
+                    {n.browserUrl}
+                  </label>
+                  <input
+                    id="browser-address"
+                    name="address"
+                    key={shownUrl}
+                    defaultValue={shownUrl}
+                    inputMode="url"
+                    maxLength={2048}
+                    disabled={!connected}
+                  />
+                </form>
+                <form action={end}>
+                  <input type="hidden" name="room" value={roomId} />
+                  <button
+                    className="browser-icon"
+                    aria-label={n.browserEnd}
+                    title={n.browserEnd}
+                    disabled={ending}
+                  >
+                    <X size={16} />
+                  </button>
+                </form>
+              </>
+            ) : (
+              <p className="browser-address-readonly" aria-label={n.browserUrl}>
+                <Globe size={14} />
+                <span>{shownUrl || n.browserTitle}</span>
+              </p>
+            )}
+          </div>
+          <ExternalMedia provider="Hyperbeam">
+            <div className="browser-frame" ref={setFrame} />
+          </ExternalMedia>
+        </div>
       </div>
-      <ExternalMedia provider="Hyperbeam">
-        <div className="browser-frame" ref={setFrame} />
-      </ExternalMedia>
       <p className="sync-status" role="status">
         {canHost ? n.browserHost : n.browserViewOnly}
       </p>

@@ -61,6 +61,15 @@ import { useWorkspace } from "./workspace-provider";
 import { ExternalMedia, hostLabel } from "./external-media";
 import { useRoomTabCapture, useRoomFullscreen } from "./room-fullscreen";
 import { useStageWithChat } from "./room-layout";
+import {
+  ambient,
+  barsCrop,
+  CropTracker,
+  FULL,
+  readFrame,
+  screenDevice,
+  type Crop,
+} from "@/lib/screen-picture";
 import type { ActionResult } from "@/lib/server/contracts";
 import {
   demoCaptureConstraints,
@@ -157,6 +166,13 @@ export function DemoStage({
   const drawerTrigger = useRef<HTMLButtonElement>(null);
   const [result, setResult] = useState<ActionResult>(initialResult);
   const [aspect, setAspect] = useState(16 / 9);
+  // The part of the frame that is picture (black bars cut off), the
+  // presenter's track name (the Android app names its own), and the stage
+  // whose ambient light follows the picture's colors.
+  const [crop, setCrop] = useState<Crop>(FULL);
+  const [trackName, setTrackName] = useState<string | undefined>();
+  const cropTracker = useRef(new CropTracker());
+  const stage = useRef<HTMLDivElement>(null);
   const [canPresent, setCanPresent] = useState(true);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- A browser capability known only on the client.
@@ -240,6 +256,51 @@ export function DemoStage({
     update();
   }, []);
 
+  // About once a second while a screen shows: where the picture is inside
+  // the frame and its colors, from a small copy (nothing is kept or sent).
+  const showing = watching || broadcasting;
+  const shownAspect = (aspect * crop.w) / crop.h;
+  useEffect(() => {
+    if (!showing) return;
+    const sample = document.createElement("canvas");
+    const context = sample.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    const timer = window.setInterval(() => {
+      const video = screen.current?.querySelector("video");
+      if (!video || !video.videoWidth || !video.videoHeight || document.hidden)
+        return;
+      const width = 96;
+      const height = Math.max(
+        8,
+        Math.min(
+          220,
+          Math.round((width * video.videoHeight) / video.videoWidth),
+        ),
+      );
+      sample.width = width;
+      sample.height = height;
+      try {
+        context.drawImage(video, 0, 0, width, height);
+        const reading = readFrame(
+          context.getImageData(0, 0, width, height).data,
+          width,
+          height,
+        );
+        const next = cropTracker.current.push(barsCrop(reading, width, height));
+        setCrop((current) => (current === next ? current : next));
+        reading.colors?.forEach((color, index) =>
+          stage.current?.style.setProperty(
+            `--ambient-${index + 1}`,
+            ambient(color),
+          ),
+        );
+      } catch {
+        // A frame that cannot be read leaves the picture as it is.
+      }
+    }, 900);
+    return () => window.clearInterval(timer);
+  }, [showing]);
+
   // Everyone in a running demo: one LiveKit connection for video and marks.
   const connect = useCallback(async () => {
     if (room.current) return room.current;
@@ -290,8 +351,11 @@ export function DemoStage({
         )
         .catch(() => {});
     });
-    lk.on(RoomEvent.TrackSubscribed, (track) => {
+    lk.on(RoomEvent.TrackSubscribed, (track, published) => {
       if (track.source === Track.Source.ScreenShare) {
+        setTrackName(published?.trackName);
+        cropTracker.current.reset();
+        setCrop(FULL);
         const video = track.attach() as HTMLVideoElement;
         video.disablePictureInPicture = true;
         followVideoSize(video);
@@ -454,6 +518,9 @@ export function DemoStage({
         preview.playsInline = true;
         preview.srcObject = new MediaStream([video]);
         followVideoSize(preview);
+        cropTracker.current.reset();
+        setCrop(FULL);
+        setTrackName(undefined);
         screen.current?.replaceChildren(preview);
       }
       setBroadcasting(true);
@@ -714,7 +781,12 @@ export function DemoStage({
           )}
         </div>
       ) : (
-        <div className="demo-canvas">
+        <div className="demo-canvas" ref={stage}>
+          <div className="demo-ambient" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
           {presenter && captureMode === "in-app" ? (
             <div className="demo-frame" ref={frame}>
               <ExternalMedia provider={hostLabel(src)}>
@@ -731,24 +803,38 @@ export function DemoStage({
             </div>
           ) : (
             <div
-              className="demo-screen"
+              className={`demo-screen is-${screenDevice(trackName, shownAspect)}`}
               style={
                 {
-                  aspectRatio: String(aspect),
-                  "--demo-aspect": aspect,
+                  aspectRatio: String(shownAspect),
+                  "--demo-aspect": shownAspect,
                 } as CSSProperties
               }
               hidden={!(watching || (presenter && broadcasting))}
             >
-              <div className="demo-video" ref={screen} />
-              {cobrowse && watching && !presenter && !tool && demo && (
-                <CobrowseLayer
-                  room={room.current}
-                  presenter={demo.user_id}
-                  label={n.cobrowseYouControl}
-                />
-              )}
-              {overlay}
+              <div className="demo-view">
+                {/* The whole frame, moved so only its picture shows; drawings
+                    and remote control keep the frame's own coordinates. */}
+                <div
+                  className="demo-stream"
+                  style={{
+                    width: `${100 / crop.w}%`,
+                    height: `${100 / crop.h}%`,
+                    left: `${(-crop.x / crop.w) * 100}%`,
+                    top: `${(-crop.y / crop.h) * 100}%`,
+                  }}
+                >
+                  <div className="demo-video" ref={screen} />
+                  {cobrowse && watching && !presenter && !tool && demo && (
+                    <CobrowseLayer
+                      room={room.current}
+                      presenter={demo.user_id}
+                      label={n.cobrowseYouControl}
+                    />
+                  )}
+                  {overlay}
+                </div>
+              </div>
             </div>
           )}
           {demo.status === "paused" && (

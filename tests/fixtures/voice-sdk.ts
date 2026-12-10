@@ -36,6 +36,44 @@ const fakeVideo = (label: string) => {
   video.dataset.fakeScreen = label;
   return video;
 };
+/**
+ * __screenPicture: the viewer's video carries a real picture, a frame of
+ * [width]×[height] with the picture [inset] (fractions) from each side and
+ * black bars around it, colored [left] to [right].
+ */
+type ScreenPicture = {
+  width: number;
+  height: number;
+  inset: { x: number; y: number };
+  left: string;
+  right: string;
+  name?: string;
+};
+const pictureVideo = (picture: ScreenPicture) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  const context = canvas.getContext("2d")!;
+  const draw = () => {
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, picture.width, picture.height);
+    const x = picture.inset.x * picture.width;
+    const y = picture.inset.y * picture.height;
+    const gradient = context.createLinearGradient(x, 0, picture.width - x, 0);
+    gradient.addColorStop(0, picture.left);
+    gradient.addColorStop(1, picture.right);
+    context.fillStyle = gradient;
+    context.fillRect(x, y, picture.width - 2 * x, picture.height - 2 * y);
+  };
+  draw();
+  window.setInterval(draw, 200);
+  const video = fakeVideo("remote");
+  video.muted = true;
+  video.autoplay = true;
+  video.srcObject = canvas.captureStream(5);
+  void video.play().catch(() => {});
+  return video;
+};
 export class Room {
   private listeners = new Map<string, ((...args: unknown[]) => void)[]>();
   localParticipant = {
@@ -155,13 +193,19 @@ export class Room {
     });
     // A viewer of a screen share receives the sharer's video track.
     if ((window as unknown as ScreenFixture).__screenViewer) {
-      const video = fakeVideo("remote");
-      this.emit(RoomEvent.TrackSubscribed, {
-        kind: "video",
-        source: "screen_share",
-        attach: () => video,
-        detach: () => [video],
-      });
+      const picture = (window as unknown as { __screenPicture?: ScreenPicture })
+        .__screenPicture;
+      const video = picture ? pictureVideo(picture) : fakeVideo("remote");
+      this.emit(
+        RoomEvent.TrackSubscribed,
+        {
+          kind: "video",
+          source: "screen_share",
+          attach: () => video,
+          detach: () => [video],
+        },
+        { trackName: picture?.name ?? "demo" },
+      );
     }
   }
   async disconnect() {

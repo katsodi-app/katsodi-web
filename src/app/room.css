@@ -823,11 +823,64 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The shared browser: a minimal window on a dark stage with a soft glow of
+   the room's accent (the page's pixels are in Hyperbeam's frame, unreadable). */
+.browser-stage {
+  position: relative;
+  isolation: isolate;
+  padding: 22px 26px 26px;
+  background:
+    radial-gradient(
+      60% 70% at 18% 30%,
+      color-mix(in srgb, var(--primary) 22%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      55% 65% at 85% 75%,
+      color-mix(in srgb, var(--accent, #6d7cff) 18%, transparent),
+      transparent 70%
+    ),
+    #0c0d10;
+}
+.browser-window {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0b0c0f;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.12),
+    0 24px 70px rgb(0 0 0 / 0.45);
+}
+.browser-window > .browser-bar {
+  background: #16171c;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
 .browser-frame {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   background: #000;
+}
+@media (max-width: 640px) {
+  .browser-stage {
+    padding: 10px;
+  }
+}
+/* Fullscreen: the stage and window stretch so the page gets the height. */
+.room-fullscreen:is(:fullscreen, .is-fullscreen) .browser-stage,
+.room-fullscreen:is(:fullscreen, .is-fullscreen) .browser-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.room-fullscreen:is(:fullscreen, .is-fullscreen) .browser-window > * {
+  flex: 1;
+  min-height: 0;
+}
+.room-fullscreen:is(:fullscreen, .is-fullscreen)
+  .browser-window
+  > .browser-bar {
+  flex: none;
 }
 .browser-frame > * {
   position: absolute;
@@ -871,14 +924,105 @@
 }
 .demo-screen {
   position: relative;
-  /* Exactly the stream's shape, never stretched: no black bars around it. */
+  z-index: 1;
+  /* Exactly the picture's shape (bars in the frame cut off), never
+     stretched: no black bars around it. */
   width: min(100%, calc(70vh * var(--demo-aspect, 1.777778)));
   max-height: 70vh;
   background: #000;
+  /* The device's edge: a thin dark bezel with a faint rim, drawn outside
+     the picture so it never covers it. */
+  --bezel: 7px;
+  box-shadow:
+    0 0 0 var(--bezel) #0b0c0f,
+    0 0 0 calc(var(--bezel) + 1px) rgb(255 255 255 / 0.13),
+    0 24px 70px rgb(0 0 0 / 0.45);
 }
-/* A shared screen or browser sits on the page itself, not in a black box. */
+/* A phone: rounded like one, by its short side in either orientation. */
+.demo-screen.is-phone {
+  border-radius: calc(9% * min(1, 1 / var(--demo-aspect, 1))) /
+    calc(9% * min(1, var(--demo-aspect, 1)));
+}
+/* A monitor: slight corners, a wider bezel, and a short stand below. */
+.demo-screen.is-monitor {
+  --bezel: 8px;
+  border-radius: 6px;
+}
+.demo-screen.is-monitor::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + var(--bezel) + 1px);
+  left: 50%;
+  width: clamp(48px, 14%, 140px);
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(#1a1b20, #0e0f12);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.demo-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.demo-stream {
+  position: absolute;
+}
+/* The stage behind a shared screen: dark, lit by the picture's own colors
+   (demo-stage samples them about once a second). */
 .demo-canvas:has(> .demo-screen:not([hidden])) {
-  background: transparent;
+  background: #0c0d10;
+  overflow: hidden;
+  padding: 26px 26px 40px;
+  isolation: isolate;
+}
+.demo-ambient {
+  display: none;
+}
+.demo-canvas:has(> .demo-screen:not([hidden])) > .demo-ambient {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.demo-ambient i {
+  position: absolute;
+  top: 8%;
+  width: 58%;
+  height: 84%;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.5;
+  transition: background-color 1.4s ease;
+}
+.demo-ambient i:nth-child(1) {
+  left: -8%;
+  background-color: rgb(var(--ambient-1, 74 78 104));
+}
+.demo-ambient i:nth-child(2) {
+  left: 21%;
+  top: 0;
+  height: 100%;
+  opacity: 0.32;
+  background-color: rgb(var(--ambient-2, 58 62 84));
+}
+.demo-ambient i:nth-child(3) {
+  right: -8%;
+  background-color: rgb(var(--ambient-3, 74 78 104));
+}
+/* Low resource mode: no large blurs, a calm still glow instead. */
+:root[data-resources="low"] .demo-ambient i {
+  filter: none;
+  opacity: 0.16;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-ambient i {
+    transition: none;
+  }
 }
 .demo-screen[hidden] {
   display: none;
