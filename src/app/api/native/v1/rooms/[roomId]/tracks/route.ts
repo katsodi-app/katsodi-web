@@ -50,15 +50,19 @@ export async function GET(
       query.data.offset,
       query.data.offset + query.data.limit,
     );
-    // A few lookups at a time; each provider answer is cached for 10 minutes.
-    const items: { id: string; details: unknown }[] = [];
-    for (let i = 0; i < slice.length; i += 8) {
-      const batch = slice.slice(i, i + 8);
-      const found = await Promise.all(
-        batch.map((row) => mediaDetails(row.url).catch(() => null)),
-      );
-      batch.forEach((row, n) => items.push({ id: row.id, details: found[n] }));
-    }
+    // Up to 12 lookups at once, each starting as soon as one ends (a slow
+    // provider no longer holds up a whole batch); answers are cached 10 minutes.
+    const found: unknown[] = new Array(slice.length).fill(null);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(12, slice.length) }, async () => {
+        while (next < slice.length) {
+          const i = next++;
+          found[i] = await mediaDetails(slice[i].url).catch(() => null);
+        }
+      }),
+    );
+    const items = slice.map((row, i) => ({ id: row.id, details: found[i] }));
     return nativeOk({ items, total: rows.data.length }, requestId);
   });
 }

@@ -3,7 +3,7 @@ title: "Music Charts and Listen in Room"
 type: feature
 status: implemented-awaiting-cloud-migration
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-12-11
 tags: [katsodi/feature, katsodi/music]
 ---
 # Music Charts and Listen in Room
@@ -19,6 +19,7 @@ Charts are public. A verified member can open a track in an active music room th
 ## User scenarios
 Choose a source, search tracks, inspect its region/date and open its original chart. Listen in Room redirects to the selected song in the current accessible music room or a new private one. It leaves video rooms unchanged.
 ## Behaviour rules
+- Update 2026-12-11: the Music page on the website and in the apps opens with the open music rooms, then the collections. Spotify's weekly chart is no longer shown; "Spotify Top 150" (formerly "Most played" / "All-time top") comes last, because Spotify plays only previews in the apps. The clients set the order; the server also drops the weekly chart (`musicLibraryView`, search).
 - Spotify and YouTube each have 150 global entries from Kworb's published weekly rankings. Published video titles are kept without guessing artist credits.
 - Most played is the existing Spotify all-time stream ranking, not Katsodi listening telemetry.
 - SoundCloud's official US chart contains 50 tracks; its public HTML exposes metadata for five. Configuring the official API can resolve the available playlist entries. The UI shows the actual region and count, without padding to 150.

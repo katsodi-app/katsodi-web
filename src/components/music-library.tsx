@@ -14,22 +14,24 @@ import type { MusicLibraryView } from "@/lib/music-library-view";
 /** Rows shown before "Show all"; a chart lists up to 150. */
 const FIRST_ROWS = 50;
 
+/** The shelves in order; Spotify's top 150 last (its tracks play as previews). */
+const SHELVES = ["youtube", "soundcloud", "trending", "all-time"] as const;
+type Shelf = (typeof SHELVES)[number];
+
 export function MusicLibrary({
   chart,
   charts,
   collections,
   initialQuery = "",
-  initialCollection = "all-time",
+  initialCollection = "youtube",
 }: MusicLibraryView & { initialQuery?: string; initialCollection?: string }) {
   const { t, locale } = useLocale();
   const m = t.musicLibrary;
   const { start, currentId } = useMusicPlayer();
-  const [selected, setSelected] = useState<
-    "spotify" | "youtube" | "soundcloud" | "trending" | "all-time"
-  >(
-    ["spotify", "youtube", "soundcloud", "trending"].includes(initialCollection)
-      ? (initialCollection as "spotify" | "youtube" | "soundcloud" | "trending")
-      : "all-time",
+  const [selected, setSelected] = useState<Shelf>(
+    (SHELVES as readonly string[]).includes(initialCollection)
+      ? (initialCollection as Shelf)
+      : "youtube",
   );
   const [query, setQuery] = useState(initialQuery);
   // The first rows only until asked: all 150 rows made the page's HTML over
@@ -73,9 +75,7 @@ export function MusicLibrary({
         ? t.musicPlayer.trending
         : selected === "soundcloud"
           ? t.musicPlayer.popular
-          : selected === "youtube"
-            ? "YouTube"
-            : "Spotify";
+          : "YouTube";
   const queue = (current?.tracks || []).map((track) => ({
     ...track,
     artists: track.artists.length ? track.artists : [m.publishedVideo],
@@ -87,45 +87,35 @@ export function MusicLibrary({
   return (
     <div className="music-library">
       <nav className="music-chart-tabs" aria-label={m.navigation}>
-        <button
-          className="chip"
-          aria-pressed={selected === "all-time"}
-          onClick={() => {
-            setSelected("all-time");
-            setQuery("");
-          }}
-        >
-          {m.mostPlayed}
-        </button>
-        {(["spotify", "youtube", "soundcloud", "trending"] as const).map(
-          (provider) => (
-            <button
-              key={provider}
-              className="chip"
-              aria-pressed={selected === provider}
-              onClick={() => {
-                setSelected(provider);
-                setQuery("");
-              }}
-            >
-              {provider === "youtube"
-                ? "YouTube"
+        {SHELVES.map((provider) => (
+          <button
+            key={provider}
+            className="chip"
+            aria-pressed={selected === provider}
+            onClick={() => {
+              setSelected(provider);
+              setQuery("");
+            }}
+          >
+            {provider === "youtube"
+              ? "YouTube"
+              : provider === "soundcloud"
+                ? "SoundCloud"
+                : provider === "trending"
+                  ? t.musicPlayer.trending
+                  : m.mostPlayed}
+            <span>
+              {provider === "all-time"
+                ? chart.tracks.length
                 : provider === "soundcloud"
-                  ? "SoundCloud"
-                  : provider === "trending"
-                    ? t.musicPlayer.trending
-                    : "Spotify"}
-              <span>
-                {provider === "soundcloud"
                   ? collections.popular.tracks.length
                   : provider === "trending"
                     ? collections.trending.tracks.length
                     : charts.find((entry) => entry.provider === provider)
                         ?.tracks.length || "—"}
-              </span>
-            </button>
-          ),
-        )}
+            </span>
+          </button>
+        ))}
       </nav>
       {
         <>

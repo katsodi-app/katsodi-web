@@ -116,15 +116,17 @@ test("trending player persists through music navigation and search has one outli
   await dock
     .locator("iframe")
     .evaluate((el) => el.setAttribute("data-persistence-check", "same-node"));
-  await page
-    .getByRole("button", { name: "Больше всего прослушиваний", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Топ-150 Spotify/ }).click();
   await page
     .locator(".chart-list > li")
     .first()
     .getByRole("link")
     .dispatchEvent("click");
-  await expect(page).toHaveURL(/\/music\/the-weeknd-blinding-lights$/);
+  // The Top 150 is no longer the first tab, so the track page is not
+  // prefetched: in development it compiles on this first visit.
+  await expect(page).toHaveURL(/\/music\/the-weeknd-blinding-lights$/, {
+    timeout: 30000,
+  });
   await expect(dock).toContainText("poster boy");
   await expect(dock.locator("iframe")).toHaveAttribute(
     "data-persistence-check",

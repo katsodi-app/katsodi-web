@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, RotateCw, Film } from "lucide-react";
 import {
   knownPlayer,
@@ -17,6 +17,7 @@ import { syncSource, type PlaybackState } from "@/lib/playback";
 import { ExternalMedia, hostLabel } from "./external-media";
 import { adapterKind } from "@/lib/player-adapters";
 import { StreamPlayer } from "./stream-player";
+import { RoomLyrics } from "./room-lyrics";
 /** Shared-timeline inputs from a server room; absent in local drafts. */
 export type PlayerSync = {
   /** The room's stored source string, compared exactly by the server. */
@@ -37,10 +38,13 @@ export function RoomPlayer({
   url,
   roomId,
   sync,
+  lyrics = false,
 }: {
   url: string;
   roomId?: string;
   sync?: PlayerSync;
+  /** A music room: the track's lyrics under the player. */
+  lyrics?: boolean;
 }) {
   const { t } = useWorkspace();
   const p = t.player;
@@ -48,15 +52,23 @@ export function RoomPlayer({
     knownPlayer(url),
   );
   const [retry, setRetry] = useState(0);
+  // Reads the synced player's position (the lyrics follow it).
+  const clock = useRef<(() => Promise<number>) | null>(null);
   // "Now playing" details from the provider's official oEmbed (shared rooms).
   const [details, setDetails] = useState<MediaDetails | null>(null);
+  // The track that plays here, as the room stores it (in a room where
+  // everyone plays their own, this person's pick from the queue).
+  const stored = sync?.roomUrl ?? "";
   useEffect(() => {
     if (!roomId) return;
     const controller = new AbortController();
-    fetch(`/api/rooms/${roomId}/media`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
+    fetch(
+      `/api/rooms/${roomId}/media${stored ? `?url=${encodeURIComponent(stored)}` : ""}`,
+      {
+        cache: "no-store",
+        signal: controller.signal,
+      },
+    )
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         const parsed = mediaDetailsSchema.nullable().safeParse(data?.details);
@@ -64,7 +76,7 @@ export function RoomPlayer({
       })
       .catch(() => setDetails(null));
     return () => controller.abort();
-  }, [url, roomId]);
+  }, [url, roomId, stored]);
   useEffect(() => {
     if (knownPlayer(url).kind !== "discover" || !roomId) return;
     const controller = new AbortController();
@@ -170,6 +182,7 @@ export function RoomPlayer({
             canControl={sync.canControl}
             onEnded={sync.onEnded}
             personal={sync.personal}
+            clock={clock}
           />
         </ExternalMedia>
       ) : resolution.kind === "iframe" ? (
@@ -235,6 +248,14 @@ export function RoomPlayer({
               : p[resolution.reason]}
           </p>
         </div>
+      )}
+      {lyrics && details && (
+        <RoomLyrics
+          title={details.title}
+          artist={details.author ?? ""}
+          duration={details.duration}
+          clock={clock}
+        />
       )}
       <footer>
         {resolution.kind === "iframe" &&

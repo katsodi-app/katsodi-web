@@ -62,6 +62,7 @@
 > - [[docs/Features/Private Rooms and Invites]]
 > - [[docs/Features/Fandom Rooms]]
 > - [[docs/Features/Recommendations]] — раздел «Для вас»: один алгоритм для сайта и приложений, причина у каждой комнаты, необязательная cookie katsodi_taste только с согласием.
+> - [[docs/Features/Home Feed]] — лента на главном экране: на ПК комнаты, треки и фандомы вперемешку с подгрузкой, на Android — полки «Для вас», подборки, «В тренде» и «Популярное».
 > - [[docs/Features/Companion Dock]]
 
 > [!tip] ▶️ Плеер и медиа

@@ -31,6 +31,7 @@ export function RoomStage({
         url={source.url}
         roomId={roomId}
         sync={sync}
+        lyrics={format === "music"}
       />
     );
   return (

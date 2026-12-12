@@ -24,6 +24,7 @@ vi.mock("next/navigation", () => ({
 import {
   createNetworkRoom,
   importToQueue,
+  setRoomMembersQueue,
   setRoomMusicMode,
 } from "../../src/lib/server/room-actions";
 import { initialResult } from "../../src/lib/server/contracts";
@@ -183,7 +184,7 @@ describe("music mode (migration 3400)", () => {
     });
   const createArgs = () =>
     mocks.rpc.mock.calls.find(([name]) => name === "create_room")?.[1];
-  it("sends \"own\" and leaves synced to the database default", async () => {
+  it('sends "own" and leaves synced to the database default', async () => {
     await expect(
       createNetworkRoom(initialResult, plain({ musicMode: "own" })),
     ).rejects.toThrow(`REDIRECT:/room/${room}`);
@@ -231,5 +232,37 @@ describe("music mode (migration 3400)", () => {
     expect(
       (await setRoomMusicMode(initialResult, form({ room, mode: "x" }))).code,
     ).toBe("invalid");
+  });
+});
+
+describe("members add and play tracks (migration 3500)", () => {
+  it("opens and closes through the database, which checks the role", async () => {
+    expect(
+      await setRoomMembersQueue(initialResult, form({ room, open: "false" })),
+    ).toEqual({ status: "success", code: "saved" });
+    expect(mocks.rpc).toHaveBeenCalledWith("set_room_members_queue", {
+      p_room: room,
+      p_open: false,
+    });
+    await setRoomMembersQueue(initialResult, form({ room, open: "true" }));
+    expect(mocks.rpc).toHaveBeenLastCalledWith("set_room_members_queue", {
+      p_room: room,
+      p_open: true,
+    });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    expect(
+      (await setRoomMembersQueue(initialResult, form({ room, open: "true" })))
+        .code,
+    ).toBe("failed");
+    expect(
+      (await setRoomMembersQueue(initialResult, form({ room, open: "yes" })))
+        .code,
+    ).toBe("invalid");
+  });
+  it("says the server lacks the setting before the migration", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+    expect(
+      await setRoomMembersQueue(initialResult, form({ room, open: "false" })),
+    ).toEqual({ status: "error", code: "membersQueueUnavailable" });
   });
 });

@@ -11,11 +11,11 @@ import { Cover, roomPaletteStyle } from "./room-card";
  * The shelf heading. The loading shelf and the finished one are both in the
  * streamed HTML for a moment, so each passes its own id.
  */
-function Heading({ id }: { id: string }) {
+function Heading({ id, music }: { id: string; music?: boolean }) {
   const { t } = useWorkspace();
   return (
     <div className="section-heading">
-      <h2 id={id}>{t.network.catalog}</h2>
+      <h2 id={id}>{music ? t.musicLibrary.openRooms : t.network.catalog}</h2>
       <Link className="text-link" href="/network">
         {t.seeAll}
         <ArrowRight size={17} />
@@ -25,13 +25,13 @@ function Heading({ id }: { id: string }) {
 }
 
 /** Shown while the rooms stream in: the same shelf, without content. */
-export function HomeLiveRoomsLoading() {
+export function HomeLiveRoomsLoading({ music }: { music?: boolean } = {}) {
   const { t } = useWorkspace();
   // Same tree position as the finished shelf, so useId alone would repeat.
   const headingId = `${useId()}loading`;
   return (
     <section className="home-live" aria-labelledby={headingId}>
-      <Heading id={headingId} />
+      <Heading id={headingId} music={music} />
       <p className="sr-only" role="status">
         {t.loading}
       </p>
@@ -48,9 +48,16 @@ export function HomeLiveRoomsLoading() {
 
 /**
  * Open shared rooms at the top of Home: who is inside public rooms now,
- * otherwise the format and fandom. Rooms with people come first.
+ * otherwise the format and fandom. Rooms with people come first. With
+ * [music], only music rooms, at the top of the Music page.
  */
-export function HomeLiveRooms({ data }: { data: Promise<LiveRooms> }) {
+export function HomeLiveRooms({
+  data,
+  music = false,
+}: {
+  data: Promise<LiveRooms>;
+  music?: boolean;
+}) {
   const result = use(data);
   const { t } = useWorkspace();
   const headingId = useId();
@@ -62,13 +69,13 @@ export function HomeLiveRooms({ data }: { data: Promise<LiveRooms> }) {
     : "/login?next=/network/create";
   const rooms =
     result.status === "ok"
-      ? [...result.rooms].sort(
-          (a, b) => (result.live[b.id] ?? 0) - (result.live[a.id] ?? 0),
-        )
+      ? result.rooms
+          .filter((room) => !music || room.format === "music")
+          .sort((a, b) => (result.live[b.id] ?? 0) - (result.live[a.id] ?? 0))
       : [];
   return (
     <section className="home-live" aria-labelledby={headingId}>
-      <Heading id={headingId} />
+      <Heading id={headingId} music={music} />
       {result.status === "error" ? (
         <p className="home-live-note" role="status">
           {n.backendError}{" "}
@@ -78,7 +85,7 @@ export function HomeLiveRooms({ data }: { data: Promise<LiveRooms> }) {
         </p>
       ) : !rooms.length ? (
         <p className="home-live-note">
-          {n.noRooms}{" "}
+          {music ? t.musicLibrary.noRooms : n.noRooms}{" "}
           <Link className="text-link" href={create}>
             {result.signedIn ? n.newRoom : n.login}
           </Link>

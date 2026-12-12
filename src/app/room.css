@@ -1894,7 +1894,8 @@ polyline.demo-highlighter {
   gap: 2px;
 }
 /* A switch (the global input rule would make the checkbox a 46 px box). */
-.members-hide-bots input[type="checkbox"] {
+.members-hide-bots input[type="checkbox"],
+.members-queue-setting input[type="checkbox"] {
   appearance: none;
   flex: none;
   position: relative;
@@ -1909,7 +1910,8 @@ polyline.demo-highlighter {
   background: var(--surface);
   cursor: pointer;
 }
-.members-hide-bots input[type="checkbox"]::after {
+.members-hide-bots input[type="checkbox"]::after,
+.members-queue-setting input[type="checkbox"]::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -1922,15 +1924,18 @@ polyline.demo-highlighter {
     transform 0.18s ease,
     background-color 0.18s ease;
 }
-.members-hide-bots input[type="checkbox"]:checked {
+.members-hide-bots input[type="checkbox"]:checked,
+.members-queue-setting input[type="checkbox"]:checked {
   border-color: var(--primary);
   background: var(--primary);
 }
-.members-hide-bots input[type="checkbox"]:checked::after {
+.members-hide-bots input[type="checkbox"]:checked::after,
+.members-queue-setting input[type="checkbox"]:checked::after {
   transform: translateX(16px);
   background: var(--primary-foreground);
 }
-.members-hide-bots input[type="checkbox"]:focus-visible {
+.members-hide-bots input[type="checkbox"]:focus-visible,
+.members-queue-setting input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -2013,4 +2018,181 @@ polyline.demo-highlighter {
 }
 .own-music-hint {
   margin: 0;
+}
+
+/* Lyrics of a music room's track (LRCLIB), with Liner's tools. */
+.room-lyrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 var(--space-4) var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-hover);
+}
+.room-lyrics > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.room-lyrics h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+}
+.lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--background);
+}
+.lyrics-tool,
+.lyrics-mode {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.lyrics-mode {
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.lyrics-mode[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.lyrics-tool:hover,
+.lyrics-mode[aria-pressed="false"]:hover {
+  background: var(--border);
+}
+.lyrics-tool:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.lyrics-shift {
+  min-width: 52px;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  text-align: center;
+}
+.lyrics-shift.is-set {
+  color: var(--foreground);
+}
+.lyrics-note {
+  margin: 0;
+  color: var(--muted-foreground);
+}
+.lyrics-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 360px;
+  margin: 0;
+  padding: var(--space-2) 0 40%;
+  overflow-y: auto;
+  list-style: none;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  scrollbar-width: thin;
+}
+.lyrics-lines li {
+  color: var(--muted-foreground);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  opacity: 0.55;
+  transition:
+    opacity 0.3s ease,
+    color 0.3s ease;
+}
+.lyrics-lines li.is-past {
+  opacity: 0.4;
+}
+.lyrics-lines li.is-sung {
+  color: var(--foreground);
+  opacity: 1;
+}
+.lyrics-lines li.is-words span {
+  color: var(--muted-foreground);
+  transition: color 0.15s ease;
+}
+.lyrics-lines li.is-words span.is-lit {
+  color: var(--foreground);
+}
+.lyrics-lines.is-unsynced li {
+  color: var(--foreground);
+  opacity: 0.85;
+}
+.lyrics-plain {
+  max-height: 360px;
+  margin: 0;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: var(--text-base);
+  line-height: 1.55;
+}
+.room-lyrics > small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-lines li,
+  .lyrics-lines li.is-words span,
+  .lyrics-tool,
+  .lyrics-mode {
+    transition: none;
+  }
+}
+
+/* A music room's hosts open or close the queue to members (migration 3500). */
+.members-queue-setting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.members-queue-setting > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.members-queue-setting small {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.members-queue-setting .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.music-room-settings {
+  display: grid;
+  gap: var(--space-2);
+}
+.queue-add[hidden] {
+  display: none;
+}
+.members-queue-closed {
+  margin: 0 0 var(--space-3);
 }

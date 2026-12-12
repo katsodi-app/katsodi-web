@@ -107,6 +107,10 @@ async function spotifyList(
 ): Promise<ImportResult> {
   const token = await spotifyAccess();
   if (token === null) return spotifyWidgetList(kind, id);
+  // With API keys too, an album's widget page is read once alongside: it
+  // fills in every track's title, artists, cover and length for the queue.
+  const priming =
+    kind === "album" ? spotifyEmbedEntity("album", id).catch(() => null) : null;
   if (!token) return fail("failed", "Spotify");
   const urls: string[] = [];
   let next: string | null =
@@ -131,6 +135,7 @@ async function spotifyList(
         ? r.data.next
         : null;
   }
+  await priming;
   return urls.length
     ? {
         status: "ok",

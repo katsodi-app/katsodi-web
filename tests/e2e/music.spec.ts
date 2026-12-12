@@ -23,7 +23,7 @@ test("music actions restore language and room context and react when the dock is
       }),
     );
   }, roomId);
-  await page.goto("/music");
+  await page.goto("/music?collection=all-time");
   const actions = page.locator(".chart-list .listen-room-action");
   // The chart shows its first 50 rows until "Show all".
   await expect(
@@ -51,15 +51,24 @@ test("music discovery distinguishes global charts, source limits and room action
   await expect(
     page.getByRole("navigation", { name: "Музыкальные чарты" }),
   ).toBeVisible();
+  // YouTube opens first; Spotify's week is gone and its top 150 comes last.
   await expect(
-    page.locator(".chart-list .listen-room-action button"),
+    page.locator(".music-chart-tabs button[aria-pressed=true]"),
+  ).toContainText("YouTube");
+  await expect(page.locator(".music-chart-tabs button").last()).toContainText(
+    "Топ-150 Spotify",
+  );
+  await expect(
+    page.getByRole("button", { name: /^Spotify\s*150$/ }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".discovery-track-list .listen-room-action button"),
   ).toHaveCount(50);
-  await page.getByRole("button", { name: /^Spotify\s*150$/ }).click();
-  await expect(page.locator(".discovery-track-list > li")).toHaveCount(50);
   await page.getByRole("button", { name: "Показать все 150" }).click();
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(150);
-  await expect(page.locator(".chart-source-panel")).toContainText("Весь мир");
   // "Show all" stays on after a source switch.
+  await page.getByRole("button", { name: /^Топ-150 Spotify/ }).click();
+  await expect(page.locator(".discovery-track-list > li")).toHaveCount(150);
   await page.getByRole("button", { name: /^YouTube\s*150$/ }).click();
   await expect(page.locator(".discovery-track-list > li")).toHaveCount(150);
   await expect(
@@ -103,9 +112,9 @@ test("music discovery distinguishes global charts, source limits and room action
 test("the Top 150 lists every track and filters by title or artist", async ({
   page,
 }, info) => {
-  await page.goto("/music");
+  await page.goto("/music?collection=all-time");
   await expect(
-    page.getByRole("heading", { level: 1, name: /Больше всего прослушиваний/ }),
+    page.getByRole("heading", { level: 1, name: /Топ-150 Spotify/ }),
   ).toBeVisible();
   const rows = page.locator(".chart-list > li");
   // The first 50 rows, then every track behind "Show all".
@@ -142,7 +151,7 @@ test("the Top 150 lists every track and filters by title or artist", async ({
 test("a track page shows its facts, links and the Spotify player", async ({
   page,
 }, info) => {
-  await page.goto("/music");
+  await page.goto("/music?collection=all-time");
   await page.locator(".chart-list > li").first().getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/music/${first.slug}$`));
   await expect(

@@ -24,6 +24,8 @@ export const networkRoomRecord = z.object({
   inactive_at: z.string().nullable().optional(),
   // Music rooms: one shared player, or each member's own (migration 3400).
   music_mode: z.enum(["synced", "own"]).optional(),
+  // Music rooms: members add and play tracks unless hosts close it (migration 3500).
+  members_queue: z.boolean().optional(),
 });
 const memberRecord = z.object({
   user_id: z.string(),
@@ -41,11 +43,9 @@ export const PRESENCE_WINDOW_MS = 2 * 60 * 1000;
  * and members whose presence mark is fresh. Without the column everyone
  * counts, as before.
  */
-export function presentMembers<T extends { user_id: string; present_at?: string | null }>(
-  rows: T[],
-  viewer: string,
-  now = Date.now(),
-): T[] {
+export function presentMembers<
+  T extends { user_id: string; present_at?: string | null },
+>(rows: T[], viewer: string, now = Date.now()): T[] {
   return rows.filter(
     (m) =>
       m.user_id === viewer ||
@@ -345,10 +345,16 @@ export async function roomSnapshot(
   // profiles are readable this way (RLS); others simply do not come back.
   const known = new Set(memberships.map((m) => m.user_id));
   const authors = [
-    ...new Set(chat.messages.map((m) => m.sender_id).filter((s) => !known.has(s))),
+    ...new Set(
+      chat.messages.map((m) => m.sender_id).filter((s) => !known.has(s)),
+    ),
   ].slice(0, 50);
   const botAuthors = authors.length
-    ? await client.from("profiles").select("*").in("id", authors).eq("is_bot", true)
+    ? await client
+        .from("profiles")
+        .select("*")
+        .in("id", authors)
+        .eq("is_bot", true)
     : { data: [], error: null };
   const inviteResult =
     room.data.owner_id === userId
@@ -373,7 +379,10 @@ export async function roomSnapshot(
     ...chat,
     profiles: z
       .array(profileRecord)
-      .parse([...(profilesResult.data ?? []), ...(botAuthors.error ? [] : botAuthors.data ?? [])]),
+      .parse([
+        ...(profilesResult.data ?? []),
+        ...(botAuthors.error ? [] : (botAuthors.data ?? [])),
+      ]),
     ...(bots.length ? { bots } : {}),
     ...(playback !== undefined ? { playback } : {}),
     ...(queue !== undefined ? { queue } : {}),

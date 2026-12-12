@@ -102,6 +102,12 @@ const cache = new Map<
   string,
   { until: number; entity: SpotifyEmbedEntity | null }
 >();
+const CACHE_LIMIT = 2000;
+
+function remember(key: string, entity: SpotifyEmbedEntity | null) {
+  if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+  cache.set(key, { until: Date.now() + (entity ? 600000 : 60000), entity });
+}
 
 /** One embed page, cached 10 minutes (1 minute for misses). */
 export async function spotifyEmbedEntity(
@@ -122,8 +128,20 @@ export async function spotifyEmbedEntity(
   } catch {
     entity = null;
   }
-  if (cache.size >= 300) cache.delete(cache.keys().next().value!);
-  cache.set(key, { until: Date.now() + (entity ? 600000 : 60000), entity });
+  remember(key, entity);
+  // An album's page already names every track, its artists and length, and
+  // they share the album's cover: the queue's list then needs no page per
+  // track (one request for a whole album instead of one per song).
+  if (kind === "album" && entity?.cover)
+    for (const track of entity.tracks)
+      if (!cache.has(`track/${track.id}`))
+        remember(`track/${track.id}`, {
+          title: track.title,
+          subtitle: track.artists || entity.subtitle,
+          cover: entity.cover,
+          duration: track.duration,
+          tracks: [],
+        });
   return entity;
 }
 

@@ -85,7 +85,8 @@ export async function requestDemo(
     // No link: a window demo, asked for explicitly (only the desktop app
     // can show a window or a screen; an empty link field is not one).
     windowDemo = form.get("window") === "1" && (raw === "" || raw === null),
-    source = typeof raw === "string" && raw.trim() ? inspectSource(raw.trim()) : null;
+    source =
+      typeof raw === "string" && raw.trim() ? inspectSource(raw.trim()) : null;
   if (!id.success || (!source && !windowDemo))
     return { status: "error", code: "invalid" };
   const result = await mutate("request_room_demo", {
@@ -400,6 +401,37 @@ export async function setRoomMusicMode(
       return {
         status: "error",
         code: error.code === "PGRST202" ? "musicModeUnavailable" : "failed",
+      };
+  } catch {
+    return { status: "error", code: "failed" };
+  }
+  revalidatePath(`/room/${room.data}`);
+  return { status: "success", code: "saved" };
+}
+/**
+ * Owner/moderator of a music room: whether members add and play tracks
+ * (true) or only the hosts do (false). The queue stays. Migration 3500.
+ */
+export async function setRoomMembersQueue(
+  _prev: ActionResult,
+  form: FormData,
+): Promise<ActionResult> {
+  const room = uuid.safeParse(form.get("room")),
+    open = form.get("open");
+  if (!room.success || (open !== "true" && open !== "false"))
+    return { status: "error", code: "invalid" };
+  const { client, user } = await currentAccount();
+  if (!client) return { status: "error", code: "unconfigured" };
+  if (!user) return { status: "error", code: "auth" };
+  try {
+    const { error } = await client.rpc("set_room_members_queue", {
+      p_room: room.data,
+      p_open: open === "true",
+    });
+    if (error)
+      return {
+        status: "error",
+        code: error.code === "PGRST202" ? "membersQueueUnavailable" : "failed",
       };
   } catch {
     return { status: "error", code: "failed" };

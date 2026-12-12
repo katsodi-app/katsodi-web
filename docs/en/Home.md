@@ -62,6 +62,7 @@ Each feature is a note made from [[docs/en/Features/Feature Template]]: status, 
 > - [[docs/en/Features/Private Rooms and Invites]]
 > - [[docs/en/Features/Fandom Rooms]]
 > - [[docs/en/Features/Recommendations]] — “For you”: one algorithm for the website and the apps, a reason on every room, and the optional katsodi_taste cookie only with consent.
+> - [[docs/en/Features/Home Feed]] — the home screen feed: on PC rooms, tracks and fandoms mixed and loading as you scroll, on Android shelves for "For you", collections, Trending and Popular.
 > - [[docs/en/Features/Companion Dock]]
 
 > [!tip] ▶️ Player and media

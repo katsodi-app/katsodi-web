@@ -49,7 +49,11 @@ import {
   MusicRoomGuide,
   MusicModePicker,
 } from "./room-creation-design";
-import { MusicModeSetting, useOwnTrack } from "./music-mode";
+import {
+  MembersQueueSetting,
+  MusicModeSetting,
+  useOwnTrack,
+} from "./music-mode";
 import { Cover } from "./room-card";
 import { fandoms } from "@/lib/fandoms";
 import { ChatComposer } from "./chat-composer";
@@ -946,8 +950,12 @@ export function SharedRoom({
   );
   const mine = members.find((m) => m.user_id === userId);
   const canHost = mine?.role === "owner" || mine?.role === "moderator";
+  // Music rooms: members add and play tracks unless the hosts keep that to
+  // themselves (migration 3500; open when the column is absent).
+  const membersQueue = room.members_queue !== false;
   const canSwitch =
-    canHost || (room.format === "music" && mine?.status === "active");
+    canHost ||
+    (room.format === "music" && mine?.status === "active" && membersQueue);
   const profilesById = new Map(
     profiles.map((profile) => [profile.id, profile]),
   );
@@ -1143,11 +1151,20 @@ export function SharedRoom({
             <div className="stage-pane" hidden={stage !== "player"}>
               {room.format === "music" && <MusicRoomGuide />}
               {!video && open && canHost && (
-                <MusicModeSetting
-                  roomId={room.id}
-                  mode={musicMode}
-                  onChanged={refreshRoom}
-                />
+                <div className="music-room-settings">
+                  <MusicModeSetting
+                    roomId={room.id}
+                    mode={musicMode}
+                    onChanged={refreshRoom}
+                  />
+                  {room.members_queue !== undefined && (
+                    <MembersQueueSetting
+                      roomId={room.id}
+                      open={membersQueue}
+                      onChanged={refreshRoom}
+                    />
+                  )}
+                </div>
               )}
               {ownMusic && open && !ownTrack.track && (
                 <p className="form-hint own-music-hint">{n.ownMusicEmpty}</p>
@@ -1194,6 +1211,7 @@ export function SharedRoom({
                     onUseScreen={toScreen}
                     onUseBrowser={toBrowser}
                     own={ownMusic ? ownTrack.own : undefined}
+                    membersQueue={membersQueue}
                   />
                 </section>
               )}

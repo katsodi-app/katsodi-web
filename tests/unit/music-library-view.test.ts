@@ -18,7 +18,8 @@ it("keeps all browsing and queue data while excluding unused provenance at the c
   expect(view.chart.tracks.map((t) => t.slug)).toEqual(
     input.chart.tracks.map((t) => t.slug),
   );
-  expect(view.charts.map((c) => c.provider)).toEqual(["spotify", "youtube"]);
+  // Spotify's week is left out: its all-time top 150 (chart) stands for it.
+  expect(view.charts.map((c) => c.provider)).toEqual(["youtube"]);
   for (const name of ["popular", "trending"] as const) {
     expect(
       view.collections[name].tracks.map((t) => [

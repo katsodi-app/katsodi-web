@@ -60,7 +60,7 @@ export async function mediaDetails(url: string): Promise<MediaDetails | null> {
   pending.set(key, lookup);
   try {
     const details = await lookup;
-    if (cache.size >= 200) cache.delete(cache.keys().next().value!);
+    if (cache.size >= 2000) cache.delete(cache.keys().next().value!);
     cache.set(key, {
       until: Date.now() + (details ? 600000 : 60000),
       details,

@@ -45,7 +45,8 @@ export async function GET(request: Request) {
           ["soundcloud", data.collections.popular.tracks],
           ["trending", data.collections.trending.tracks],
           ...data.charts
-            .filter((c) => c.provider === "spotify" || c.provider === "youtube")
+            // Spotify's week is not shown: its all-time top 150 stands for it.
+            .filter((c) => c.provider === "youtube")
             .map((c) => [c.provider, c.tracks] as const),
         ] as const)
           tracks.forEach((track) =>

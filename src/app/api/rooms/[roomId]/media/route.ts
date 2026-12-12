@@ -2,9 +2,13 @@ import { currentAccount } from "@/lib/supabase/server";
 import { uuid } from "@/lib/server/contracts";
 import { mediaDetails } from "@/lib/server/media-details";
 export const runtime = "nodejs";
-/** "Now playing" details for an active member's room source. */
+/**
+ * "Now playing" details for an active member's room source, or with
+ * `?url=` for one of the room's queued tracks (a music room where everyone
+ * plays their own).
+ */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ roomId: string }> },
 ) {
   const headers = { "Cache-Control": "private, no-store" };
@@ -37,7 +41,24 @@ export async function GET(
       !member.data
     )
       return Response.json({ error: "unavailable" }, { status: 404, headers });
-    const details = await mediaDetails(room.data.url);
+    const asked = new URL(request.url).searchParams.get("url");
+    let source = room.data.url;
+    if (asked && asked !== room.data.url) {
+      const queued = await client
+        .from("room_queue")
+        .select("id")
+        .eq("room_id", roomId)
+        .eq("url", asked.slice(0, 2048))
+        .limit(1)
+        .maybeSingle();
+      if (queued.error || !queued.data)
+        return Response.json(
+          { error: "unavailable" },
+          { status: 404, headers },
+        );
+      source = asked;
+    }
+    const details = await mediaDetails(source);
     return Response.json({ details }, { headers });
   } catch {
     return Response.json({ error: "unavailable" }, { status: 503, headers });

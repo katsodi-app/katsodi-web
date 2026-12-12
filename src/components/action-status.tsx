@@ -23,6 +23,7 @@ export function ActionStatus({ result }: { result: ActionResult }) {
     importEmpty: n.importEmpty,
     musicOnly: n.musicOnly,
     musicModeUnavailable: n.musicModeUnavailable,
+    membersQueueUnavailable: n.membersQueueUnavailable,
   };
   if (result.code && special[result.code])
     return (

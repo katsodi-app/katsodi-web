@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   details: vi.fn(),
   member: true,
   closed: null as string | null,
+  queued: [] as string[],
 }));
 vi.mock("@/lib/supabase/server", () => ({ currentAccount: mocks.account }));
 vi.mock("@/lib/server/media-details", () => ({ mediaDetails: mocks.details }));
@@ -19,20 +20,29 @@ const params = (id = roomId) => ({ params: Promise.resolve({ roomId: id }) });
 const request = new Request(`http://localhost/api/rooms/${roomId}/media`);
 const client = {
   from(table: string) {
+    const asked: unknown[] = [];
     const query = {
       select: () => query,
-      eq: () => query,
+      eq: (_column: string, value: unknown) => {
+        asked.push(value);
+        return query;
+      },
+      limit: () => query,
       maybeSingle: async () => ({
         error: null,
         data:
-          table === "rooms"
-            ? {
-                url: "https://vimeo.com/76979871",
-                closed_at: mocks.closed,
-              }
-            : mocks.member
-              ? { user_id: "u" }
-              : null,
+          table === "room_queue"
+            ? mocks.queued.includes(String(asked[1]))
+              ? { id: "q" }
+              : null
+            : table === "rooms"
+              ? {
+                  url: "https://vimeo.com/76979871",
+                  closed_at: mocks.closed,
+                }
+              : mocks.member
+                ? { user_id: "u" }
+                : null,
       }),
     };
     return query;
@@ -100,6 +110,7 @@ describe("GET /api/rooms/[id]/media", () => {
     vi.clearAllMocks();
     mocks.member = true;
     mocks.closed = null;
+    mocks.queued = [];
     mocks.account.mockResolvedValue({ client, user: { id: "u" } });
     mocks.details.mockResolvedValue({
       title: "Video",
@@ -128,6 +139,20 @@ describe("GET /api/rooms/[id]/media", () => {
     expect((await GET(request, params())).status).toBe(404);
     expect((await GET(request, params("not-a-uuid"))).status).toBe(404);
     expect(mocks.details).not.toHaveBeenCalled();
+  });
+  it("describes a queued track (everyone their own), nothing else", async () => {
+    const track = "https://soundcloud.com/artist/song";
+    const asking = (url: string) =>
+      new Request(
+        `http://localhost/api/rooms/${roomId}/media?url=${encodeURIComponent(url)}`,
+      );
+    mocks.queued = [track];
+    expect((await GET(asking(track), params())).status).toBe(200);
+    expect(mocks.details).toHaveBeenLastCalledWith(track);
+    expect(
+      (await GET(asking("https://example.com/not-queued"), params())).status,
+    ).toBe(404);
+    expect(mocks.details).toHaveBeenCalledTimes(1);
   });
 });
 

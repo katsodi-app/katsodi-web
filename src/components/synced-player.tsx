@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Play } from "lucide-react";
 import { updatePlayback } from "@/lib/server/room-actions";
 import { initialResult } from "@/lib/server/contracts";
@@ -57,6 +57,7 @@ export function SyncedPlayer({
   canControl,
   onEnded,
   personal = false,
+  clock,
 }: {
   kind: SyncKind;
   /** The embed URL (for YouTube, built here with the API enabled). */
@@ -75,6 +76,8 @@ export function SyncedPlayer({
    * player): nothing is published or followed, and it starts by itself.
    */
   personal?: boolean;
+  /** Set to a reader of the player's position while it is ready (lyrics follow it). */
+  clock?: RefObject<(() => Promise<number>) | null>;
 }) {
   const { t } = useWorkspace();
   const p = t.player;
@@ -325,6 +328,7 @@ export function SyncedPlayer({
       .then((adapter) => {
         if (!alive) return adapter.destroy();
         player.current = adapter;
+        if (clock) clock.current = () => adapter.time();
         setLive(!!adapter.live?.());
         setCanVolume(!!adapter.volume);
         setReady(true);
@@ -344,9 +348,11 @@ export function SyncedPlayer({
       alive = false;
       player.current?.destroy();
       player.current = null;
+      if (clock) clock.current = null;
     };
     // publish/follow read refs only; the adapter is created once per iframe
     // (a stream also once per link, which the stream page receives by message).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock ref is stable.
   }, [kind, frameSrc, src, attempt]);
 
   // Apply each new server state (another host's action, or the host's own

@@ -122,6 +122,7 @@ export function actionErrorCode(result: ActionResult): NativeErrorCode {
     case "mediaUnavailable":
     case "demoUnavailable":
     case "musicModeUnavailable":
+    case "membersQueueUnavailable":
       return "unavailable";
     case "importNotFound":
       return "import_not_found";

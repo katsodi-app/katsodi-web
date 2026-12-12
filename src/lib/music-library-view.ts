@@ -76,7 +76,9 @@ export function musicLibraryView(data: {
       ),
     },
     charts: data.charts
-      .filter((c) => c.provider === "spotify" || c.provider === "youtube")
+      // Spotify's week is left out: the all-time top 150 (chart) stands for
+      // Spotify, and its tracks play as previews only.
+      .filter((c) => c.provider === "youtube")
       .map(({ provider, source, scope, period, status, checked, tracks }) => ({
         provider,
         source,

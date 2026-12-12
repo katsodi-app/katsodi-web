@@ -167,9 +167,12 @@ export function RoomQueue({
   onUseScreen,
   onUseBrowser,
   own,
+  membersQueue = true,
 }: {
   /** Set in a music room where everyone plays for themselves. */
   own?: OwnMusic;
+  /** A music room's members add and play tracks (false: hosts only, migration 3500). */
+  membersQueue?: boolean;
   roomId: string;
   queue: QueueItem[];
   canHost: boolean;
@@ -185,8 +188,10 @@ export function RoomQueue({
   const { t } = useWorkspace();
   const n = t.network;
   const music = format === "music";
-  // In music rooms every member may switch tracks (migration 2200).
-  const canSwitch = canHost || music;
+  // In music rooms every member may add and switch tracks (migration 2200)
+  // unless the hosts keep that to themselves (3500).
+  const canSwitch = canHost || (music && membersQueue);
+  const canAdd = canHost || !music || membersQueue;
   const [added, add, adding] = useActionState(addToQueue, initialResult);
   const [imported, importLink, importing] = useActionState(
     importToQueue,
@@ -219,7 +224,12 @@ export function RoomQueue({
   }
   return (
     <div className="room-queue">
-      {music && (
+      {!canAdd && (
+        <p className="form-hint members-queue-closed" role="note">
+          {own ? n.membersQueueClosedOwn : n.membersQueueClosed}
+        </p>
+      )}
+      {music && canAdd && (
         <>
           <form action={importLink} className="queue-add queue-import">
             <input type="hidden" name="room" value={roomId} />
@@ -251,6 +261,7 @@ export function RoomQueue({
         ref={addForm}
         action={add}
         className="queue-add"
+        hidden={!canAdd}
         onSubmit={(event) => {
           const url = String(
             new FormData(event.currentTarget).get("url") || "",
@@ -288,7 +299,7 @@ export function RoomQueue({
           {n.queueAdd}
         </button>
       </form>
-      <div id="queue-media-preview">
+      <div id="queue-media-preview" hidden={!canAdd}>
         <MediaPreview
           state={preview.state}
           onRetry={preview.retry}

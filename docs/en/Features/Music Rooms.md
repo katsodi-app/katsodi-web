@@ -3,7 +3,7 @@ title: "Music Rooms"
 type: feature
 status: implemented-awaiting-cloud-migration
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-12-11
 tags: [katsodi/feature, katsodi/rooms, katsodi/music]
 ---
 
@@ -38,11 +38,14 @@ A room is created as video or music, and the two now behave differently. A music
 ## Interface and states
 Queue tab: the import field (music rooms only), "Video or music link", Mix playlists (hosts, with more than one queued track), Play next, and a hint about the music-room rules. Errors: missing API key, private or missing playlist, empty playlist, full queue, too fast.
 
+Lyrics (2026-12-11): on the website under a music room's player, in the desktop app and on Android in the full player. Everywhere the same bar, as in Liner: Lines or Word by word (the sung line lights up word by word), Find the lyrics again, the offset − 0.0 s + in 0.5 s steps (plus shows the words later; each track keeps its own offset while the window is open) and Wrong lyrics, a search on LRCLIB. On the website the lines follow the synced player's position; when it cannot be read the text shows without the light. States: looking, none found, instrumental, untimed text.
+
 ## Technical implementation
 - Migration `20261108002200_music_rooms.sql`: `private.can_switch_track` (hosts, or any member of a music room) in `set_room_source` and `set_room_playback`; `add_room_queue_many` (up to 300, in order, once per 10 s per person); `mix_room_queue` (round robin by who added); `run_room_lifecycle` with the 10-day rule for music.
 - Migration `20261207003200_mix_queue_order.sql` (after 2200): Mix takes one time per call, so the order holds on a busy server. Without it mixing still works, but under load neighbouring tracks could occasionally swap.
 - `src/lib/music-links.ts` — link recognition (shared by browser and server); `src/lib/server/playlist-import.ts` — reads playlists through the APIs; `importToQueue` / `mixQueue` in `room-actions.ts`; `spotifyEmbed` in `providers.ts`.
 - `room-queue.tsx`, `room-source-form.tsx`, `music-suggestion.tsx`; the create form accepts `?format=music&import=`.
+- Lyrics: `GET /api/lyrics` (signed-in only; the same `findLyrics` as `/api/native/v1/lyrics`), `room-lyrics.tsx` under `RoomPlayer`; `SyncedPlayer` gives the position (`clock`). `GET /api/rooms/[id]/media?url=` also describes a track from the room's queue, so in "everyone their own" Now playing and the lyrics are about one's own track. Desktop: `RoomNowPlaying.qml`, `Room.reloadLyrics()`; Android: `FullPlayer.kt`.
 
 ## Data and access
 No new tables. The server sends YouTube/Spotify/SoundCloud only the playlist link, no user data ([[docs/en/Features/Legal Pages]] updated: music-room lifetime and import requests).

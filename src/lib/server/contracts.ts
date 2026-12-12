@@ -66,6 +66,7 @@ export type ActionResult = {
     | "importEmpty"
     | "musicOnly"
     | "musicModeUnavailable"
+    | "membersQueueUnavailable"
     | "imported";
   invite?: { id: string; token: string };
   /** Playlist import into a music room's queue. */

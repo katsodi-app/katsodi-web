@@ -184,6 +184,8 @@ test.beforeAll(async ({ request }) => {
               "playFromQueue",
               "importToQueue",
               "mixQueue",
+              "setRoomMusicMode",
+              "setRoomMembersQueue",
               "startSharedBrowser",
               "endSharedBrowser",
               "claimSharedBrowserControl",
@@ -342,7 +344,7 @@ async function openFixture(
   // Stand-in for the official IFrame Player API: same methods and state codes,
   // plus test helpers. __ytBlocked makes playVideo() fail until a page click,
   // like a browser autoplay policy.
-  await page.route(`**/api/rooms/${roomId}/media`, (route) =>
+  await page.route(`**/api/rooms/${roomId}/media**`, (route) =>
     route.fulfill({ json: { details: mediaFixture } }),
   );
   await page.route("https://www.youtube.com/iframe_api", (route) =>
@@ -462,6 +464,10 @@ async function openFixture(
       },
     ).formData();
     const action = form.get("_action");
+    if (action === "setRoomMembersQueue") {
+      snapshot.room.members_queue = form.get("open") === "true";
+      return route.fulfill({ json: { status: "success", code: "saved" } });
+    }
     if (action === "updatePlayback") {
       snapshot.playback = {
         state: form.get("state") === "playing" ? "playing" : "paused",
@@ -4156,4 +4162,130 @@ test("fullscreen covers the screen on phones without the Fullscreen API", async 
   });
   await exit.click();
   await expect(root).not.toHaveAttribute("data-fullscreen-mode", "page");
+});
+
+test("a music room shows the track's lyrics with Liner's tools", async ({
+  page,
+}, info) => {
+  mediaFixture = {
+    title: "Night Drive",
+    author: "Katsodi Radio",
+    thumbnail: null,
+    provider: "YouTube",
+    duration: 200,
+  };
+  const asked: string[] = [];
+  await page.route("**/api/lyrics?**", (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({
+      json: {
+        lyrics: {
+          synced: [
+            { time: 1, text: "Lights along the river" },
+            { time: 20, text: "We drive into the night" },
+            { time: 40, text: "And nobody is waiting" },
+          ],
+          plain: null,
+          instrumental: false,
+        },
+      },
+    });
+  });
+  const room = seed();
+  room.room.format = "music";
+  room.playback = null;
+  await openFixture(page, true, room);
+  const lyrics = page.getByRole("region", { name: "Текст песни" });
+  await expect(lyrics.getByText("Lights along the river")).toBeVisible();
+  expect(new URL(asked[0]).searchParams.get("title")).toBe("Night Drive");
+  expect(new URL(asked[0]).searchParams.get("duration")).toBe("200");
+  await expect.poll(async () => (await yt(page)).players).toBe(1);
+  // The second line is sung at 25 s, word by word.
+  await page.evaluate(() =>
+    (Reflect.get(window, "__yt") as FakeYouTube).players[0].scrub(25),
+  );
+  const sung = lyrics.locator("li[aria-current]");
+  await expect(sung).toHaveText("We drive into the night");
+  await expect(sung).toHaveClass(/is-words/);
+  // Lines instead of words.
+  const mode = lyrics.getByRole("button", { name: "По словам" });
+  await expect(mode).toHaveAttribute("aria-pressed", "true");
+  await mode.click();
+  await expect(lyrics.getByRole("button", { name: "Строки" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(sung).not.toHaveClass(/is-words/);
+  // Later by 0.5 s twice: the offset shows, the sung line stays.
+  const later = lyrics.getByRole("button", { name: "Текст позже на 0,5 с" });
+  await later.click();
+  await later.click();
+  await expect(lyrics.getByLabel("Сдвиг текста")).toHaveText("+1.0 s");
+  // Six seconds later the first line is sung again (25 − 6 < 20).
+  for (let i = 0; i < 12; i++) await later.click();
+  await expect(lyrics.getByLabel("Сдвиг текста")).toHaveText("+7.0 s");
+  await expect(sung).toHaveText("Lights along the river");
+  // Find again asks LRCLIB once more; "wrong lyrics" opens its search.
+  await lyrics.getByRole("button", { name: "Найти текст заново" }).click();
+  await expect.poll(() => asked.length).toBe(2);
+  await expect(
+    lyrics.getByRole("link", { name: "Текст не тот — открыть LRCLIB" }),
+  ).toHaveAttribute(
+    "href",
+    "https://lrclib.net/search/Katsodi%20Radio%20Night%20Drive",
+  );
+  await page
+    .locator(".room-main")
+    .screenshot({ path: `.local/room-lyrics-${info.project.name}.png` });
+});
+
+test("music room hosts let members add and play tracks, or keep it to themselves", async ({
+  page,
+}) => {
+  const room = seed();
+  room.room.format = "music";
+  room.room.members_queue = true;
+  room.members[0].role = "moderator";
+  room.queue = [];
+  await openFixture(page, true, room);
+  const open = page.getByRole("switch", {
+    name: /Участники добавляют и включают треки/,
+  });
+  await expect(open).toBeChecked();
+  await open.click();
+  await expect(open).not.toBeChecked();
+  expect(room.room.members_queue).toBe(false);
+  // Hosts still add tracks themselves.
+  await openQueue(page);
+  await expect(page.getByRole("button", { name: "Импорт" })).toBeVisible();
+});
+
+test("with the queue closed a member listens; the queued tracks stay", async ({
+  page,
+}) => {
+  const room = seed();
+  room.room.format = "music";
+  room.room.members_queue = false;
+  room.members[0].role = "member";
+  room.queue = [
+    {
+      id: "50000000-0000-4000-8000-000000000001",
+      url: "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+      added_by: mine,
+      created_at: "2026-11-01T20:05:00Z",
+    },
+  ];
+  await openFixture(page, true, room);
+  await openQueue(page);
+  await expect(
+    page.getByText("Треки добавляют и переключают владелец и модераторы."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Импорт" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Добавить" })).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Включить следующее" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".queue-row")).toHaveCount(1);
+  // No switch for members.
+  await expect(page.getByRole("switch", { name: /Участники/ })).toHaveCount(0);
 });

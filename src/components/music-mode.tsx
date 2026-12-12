@@ -1,7 +1,10 @@
 "use client";
 import { useActionState, useCallback, useEffect, useState } from "react";
-import { Headphones, Radio } from "lucide-react";
-import { setRoomMusicMode } from "@/lib/server/room-actions";
+import { Headphones, Radio, Users } from "lucide-react";
+import {
+  setRoomMembersQueue,
+  setRoomMusicMode,
+} from "@/lib/server/room-actions";
 import { initialResult } from "@/lib/server/contracts";
 import type { QueueItem } from "@/lib/server/network-data";
 import { ActionStatus } from "./action-status";
@@ -59,6 +62,51 @@ export function MusicModeSetting({
         ))}
       </div>
       {result.status === "error" && <ActionStatus result={result} />}
+    </form>
+  );
+}
+
+/**
+ * Owner and moderators of a music room: members add and play tracks, or
+ * only the hosts do (migration 3500). The queued tracks stay either way.
+ */
+export function MembersQueueSetting({
+  roomId,
+  open,
+  onChanged,
+}: {
+  roomId: string;
+  open: boolean;
+  onChanged: () => void;
+}) {
+  const { t } = useWorkspace();
+  const n = t.network;
+  const [result, submit, pending] = useActionState(
+    setRoomMembersQueue,
+    initialResult,
+  );
+  useEffect(() => {
+    if (result.status === "success") onChanged();
+  }, [result, onChanged]);
+  return (
+    <form action={submit}>
+      <input type="hidden" name="room" value={roomId} />
+      <input type="hidden" name="open" value={String(!open)} />
+      <label className="members-queue-setting">
+        <Users size={18} aria-hidden="true" />
+        <span>
+          <strong>{n.membersQueue}</strong>
+          <small>{n.membersQueueHint}</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={open}
+          disabled={pending}
+          onChange={(event) => event.currentTarget.form?.requestSubmit()}
+        />
+        {result.status === "error" && <ActionStatus result={result} />}
+      </label>
     </form>
   );
 }
