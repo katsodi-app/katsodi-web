@@ -548,6 +548,67 @@ const musicModeCopy = {
   },
 };
 
+/**
+ * Inviting a friend to a room (migration 3600): the invitation shows on the
+ * friend's screen and as a notification for 3 minutes. The apps (native).
+ */
+const friendInviteCopy = {
+  ru: {
+    inviteFriendsTitle: "Позвать друзей",
+    inviteFriendsHint: "Друг увидит приглашение на экране и в уведомлении. Оно действует 3 минуты.",
+    inviteFriendsPrivateHint: "В закрытую комнату друзей зовут владелец и модераторы.",
+    inviteFriendsEmpty: "Пока нет друзей, которых можно позвать.",
+    inviteFriend: "Позвать",
+    inviteFriendSent: "Позвали · {time}",
+    inviteFriendSlow: "Подожди немного, прежде чем звать снова.",
+    inviteFriendUnavailable: "Приглашения друзей ещё не включены на сервере (нужна миграция 3600).",
+    inviteFriendEnded: "Это приглашение уже закончилось.",
+    inviteFriendFailed: "Не получилось позвать этого человека.",
+    invitedTitle: "{name} зовёт тебя",
+    invitedRoom: "в комнату «{room}»",
+    invitedMusic: "послушать вместе в «{room}»",
+    invitedJoin: "Зайти",
+    invitedDecline: "Не сейчас",
+    invitedLeft: "Ещё {time}",
+  },
+  en: {
+    inviteFriendsTitle: "Invite friends",
+    inviteFriendsHint: "Your friend sees the invitation on screen and as a notification. It lasts 3 minutes.",
+    inviteFriendsPrivateHint: "In a private room, the owner and moderators invite friends.",
+    inviteFriendsEmpty: "No friends to invite yet.",
+    inviteFriend: "Invite",
+    inviteFriendSent: "Invited · {time}",
+    inviteFriendSlow: "Wait a moment before inviting again.",
+    inviteFriendUnavailable: "Friend invitations are not enabled on the server yet (migration 3600 is needed).",
+    inviteFriendEnded: "This invitation has already ended.",
+    inviteFriendFailed: "Couldn’t invite this person.",
+    invitedTitle: "{name} invites you",
+    invitedRoom: "to the room “{room}”",
+    invitedMusic: "to listen together in “{room}”",
+    invitedJoin: "Join",
+    invitedDecline: "Not now",
+    invitedLeft: "{time} left",
+  },
+  pl: {
+    inviteFriendsTitle: "Zaproś znajomych",
+    inviteFriendsHint: "Znajomy zobaczy zaproszenie na ekranie i w powiadomieniu. Jest ważne 3 minuty.",
+    inviteFriendsPrivateHint: "Do zamkniętego pokoju znajomych zapraszają właściciel i moderatorzy.",
+    inviteFriendsEmpty: "Nie masz jeszcze znajomych do zaproszenia.",
+    inviteFriend: "Zaproś",
+    inviteFriendSent: "Zaproszono · {time}",
+    inviteFriendSlow: "Poczekaj chwilę, zanim zaprosisz ponownie.",
+    inviteFriendUnavailable: "Zaproszenia znajomych nie są jeszcze włączone na serwerze (potrzebna migracja 3600).",
+    inviteFriendEnded: "To zaproszenie już wygasło.",
+    inviteFriendFailed: "Nie udało się zaprosić tej osoby.",
+    invitedTitle: "{name} zaprasza cię",
+    invitedRoom: "do pokoju „{room}”",
+    invitedMusic: "do wspólnego słuchania w „{room}”",
+    invitedJoin: "Dołącz",
+    invitedDecline: "Nie teraz",
+    invitedLeft: "Jeszcze {time}",
+  },
+};
+
 export const messages = {
   ru: {
     landing: {
@@ -1867,6 +1928,7 @@ export const messages = {
       restartNeeded: "Изменение вступит в силу после перезапуска Katsodi.",
     },
     native: {
+      ...friendInviteCopy.ru,
       ...musicModeCopy.ru,
       ...mediaCopy.ru,
       ...roomCopy.ru,
@@ -2036,6 +2098,9 @@ export const messages = {
       musicRoomMixBadge: "МИКС",
       musicRoomFrom: "от {name}",
       musicRoomSearch: "Поиск в плейлисте",
+      musicRoomTracksTab: "Треки",
+      beatWavesContinue: "Разрешить",
+      beatWavesAllow: "Чтобы волны шли в такт, Android спрашивает доступ к микрофону. Приложение читает только громкость частот того, что играет телефон, и ничего не записывает.",
       musicRoomAddShort: "В очередь",
       musicRoomMore: "Ещё",
       musicRoomNothingFound: "Ничего не нашлось",
@@ -4308,6 +4373,7 @@ export const messages = {
       restartNeeded: "The change takes effect after you restart Katsodi.",
     },
     native: {
+      ...friendInviteCopy.en,
       ...musicModeCopy.en,
       ...mediaCopy.en,
       ...roomCopy.en,
@@ -4481,6 +4547,9 @@ export const messages = {
       musicRoomMixBadge: "MIX",
       musicRoomFrom: "from {name}",
       musicRoomSearch: "Search in playlist",
+      musicRoomTracksTab: "Tracks",
+      beatWavesContinue: "Allow",
+      beatWavesAllow: "For the waves to follow the beat, Android asks for microphone access. The app only reads how loud the frequencies of what the phone plays are, and records nothing.",
       musicRoomAddShort: "Add to queue",
       musicRoomMore: "More",
       musicRoomNothingFound: "Nothing found",
@@ -6770,6 +6839,7 @@ export const messages = {
       restartNeeded: "Zmiana zadziała po ponownym uruchomieniu Katsodi.",
     },
     native: {
+      ...friendInviteCopy.pl,
       ...musicModeCopy.pl,
       ...mediaCopy.pl,
       ...roomCopy.pl,
@@ -6942,6 +7012,9 @@ export const messages = {
       musicRoomMixBadge: "MIKS",
       musicRoomFrom: "od {name}",
       musicRoomSearch: "Szukaj w playliście",
+      musicRoomTracksTab: "Utwory",
+      beatWavesContinue: "Zezwól",
+      beatWavesAllow: "Aby fale szły w rytm, Android prosi o dostęp do mikrofonu. Aplikacja odczytuje tylko głośność częstotliwości tego, co gra telefon, i niczego nie nagrywa.",
       musicRoomAddShort: "Dodaj do kolejki",
       musicRoomMore: "Więcej",
       musicRoomNothingFound: "Nic nie znaleziono",

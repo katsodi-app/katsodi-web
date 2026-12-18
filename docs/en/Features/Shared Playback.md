@@ -69,3 +69,14 @@ With Realtime signals enabled, host actions should reach members in about a seco
 `get_room_playback` already returns the position moved on to its response time. Android and Windows/Linux added the time since `updated_at` once more: a member on an app ran ahead by the time since the host's last action (a minute later, by a minute) and jumped forward with catch-up seeks. The apps now take the position as it is, as the website does (`expectedPosition`). Tests: Android `TimelineTest`, `MediaRulesTest`.
 
 A sync log for support: Settings → Sync log on the website (`src/lib/sync-log.ts`) and on Android (`SyncLog`). While it is on, the room player writes every half second its position, where it reckons the room is, the gap and the speed, and every action (seek, pause, speed, publish) with what led to it. Times are UTC, so two devices' logs line up. Lines stay in memory only (the last 1500), with no rooms, links or names; "Copy log" puts them on the clipboard. The Windows/Linux client has no log yet. Related: [[docs/en/Features/Native Android Client]].
+
+## Every player but YouTube (2026-12-17)
+
+In the apps' rooms only YouTube worked reliably. The players themselves were fine; the way they were driven was not: the rules suited only a player that starts at once and always answers.
+
+- A slow player was still loading when it was told to "seek and play" again every 2.5 s, which started its buffering over.
+- The player page always said that the speed could change. Vimeo, SoundCloud, Drive and others have none, so a gap of up to 3 s stayed for good.
+- TikTok never got its player's address in a room, and one failed answer from the server left VK, Twitch, TikTok, Kick, Rutube, Drive and OK without a player.
+- Twitch does not begin to load in a hidden window. Protected videos waited up to 22 s for PlayReady.
+
+The rules are now the same for every player (`PlayerController.cpp`, `Timeline.kt`): a player that is starting is left alone, and once it plays, one seek takes it to the room's time; buffering is not interrupted (for at most 15 s); a small gap is closed by a speed of ±5–10 %, or where there is none by a seek from 0.5 s on; a live stream has no timeline. A provider's temporary refusal is tried again by itself after 3 and 10 s. The player page truthfully reports `rate` and `live`; it comes from the website, so that part reaches people only once the website is published. Players without an API are still not driven on Android, which has no frame script. To check: [[docs/en/Features/Player Test Launcher]].

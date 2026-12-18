@@ -59,6 +59,7 @@
 > - [[docs/Features/Room Preview]]
 > - [[docs/Features/Room Lifecycle]]
 > - [[docs/Features/Room Invitations]]
+> - [[docs/Features/Friend Room Invitations]] — позвать друга в комнату: карточка на экране и уведомление на 3 минуты (ПК и Android).
 > - [[docs/Features/Private Rooms and Invites]]
 > - [[docs/Features/Fandom Rooms]]
 > - [[docs/Features/Recommendations]] — раздел «Для вас»: один алгоритм для сайта и приложений, причина у каждой комнаты, необязательная cookie katsodi_taste только с согласием.
@@ -68,6 +69,7 @@
 > [!tip] ▶️ Плеер и медиа
 > - [[docs/Features/Room Player]]
 > - [[docs/Features/Shared Playback]]
+> - [[docs/Features/Player Test Launcher]] — только для разработки: несколько копий приложения в одной тестовой комнате.
 > - [[docs/Features/Room Queue]]
 > - [[docs/Features/Content Providers]]
 > - [[docs/Features/Player Discovery]]

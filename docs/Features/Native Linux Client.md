@@ -11,7 +11,7 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/native, katsodi/linux]
 > Русский · [[docs/en/Features/Native Linux Client|English]]
 
 ## Зачем нужна
-Тот же клиент Katsodi на C++/Qt Quick, что и [[docs/Features/Native Desktop Client]], собранный для Linux из того же кода, без форка. Экраны, QML и строки общие. Отличия системы спрятаны за интерфейсами в `native-desktop/src/platform/`, а QML спрашивает у синглтона `Platform` не «что это за система», а «что здесь можно». Задание и все решения: LINUX_APP_SPEC.
+Тот же клиент Katsodi на C++/Qt Quick, что и [[docs/Features/Native Desktop Client]], собранный для Linux из того же кода, без форка. Экраны, QML и строки общие. Отличия системы спрятаны за интерфейсами в `desktop/src/platform/`, а QML спрашивает у синглтона `Platform` не «что это за система», а «что здесь можно». Задание и все решения: LINUX_APP_SPEC.
 
 ## Пользователи и роли
 Те же, что в Windows-клиенте: гости, вошедшие аккаунты, роли комнаты приходят с сервера. Клиент сам ничего не разрешает.
@@ -30,6 +30,7 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/native, katsodi/linux]
 - Один экземпляр на пользователя: замок и сокет в `$XDG_RUNTIME_DIR`, доступ только владельцу.
 - Песочница Chromium всегда включена; в релизе пользовательские `QTWEBENGINE_CHROMIUM_FLAGS` и порт отладки игнорируются.
 - Режим «Авто» считает слабым компьютер с ≤ 2 ГиБ (с учётом лимита cgroup), ≤ 2 потоками, профилем энергосбережения или программной отрисовкой (llvmpipe).
+- WSL (только для разработки, `src/platform/WslGraphics.h`): если есть `/dev/dxg`, приложение само ставит `GALLIUM_DRIVER=d3d12` (иначе Mesa рисует на процессоре через llvmpipe, плееры идут ~1 кадр/с) и `QT_QPA_PLATFORM=xcb;wayland` (композитор WSLg присылает размер 0×0 развёрнутому окну, и Qt под Wayland отключается с ошибкой протокола). Свои значения этих переменных всегда главнее; вне WSL ничего не меняется.
 - «Меньше движения» следует за настройкой рабочего стола вживую: ключ портала `reduced-motion`, GNOME `enable-animations` или KDE `AnimationDurationFactor`.
 - Обновления: AppImage сам скачивает новую версию, проверяет SHA-256 и подпись OpenPGP ключом релизов, вшитым в приложение, и подменяет файл. Flatpak и прочие только сообщают о новой версии.
 
@@ -75,3 +76,17 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/native, katsodi/linux]
 - [[docs/Features/Native Desktop Client]]
 - [[docs/Features/Native API Server]]
 - LINUX_APP_SPEC
+
+## Почему на Linux играет только YouTube (2026-12-17)
+
+Измерено в плеере работающего приложения: `h264: false, aac: false` при `vp9, opus, mp3: true`. Готовая Qt WebEngine собрана с `webengine_proprietary_codecs=OFF`, а сборка с кодеками (`tools/build-qtwebengine.sh`, решения D-2 и E-2) ещё не выполнялась. VK, Vimeo, Drive, OK и SoundCloud загружаются и стоят на нуле: декодировать их нечем. YouTube отдаёт VP9/Opus и идёт вровень с Windows. Исправление в коде приложения невозможно: нужна WebEngine с кодеками в toolchain, затем пересборка.
+
+Исправлен сбой: без запущенного Discord приложение перебирало его сокеты, и обновление комнаты запускало второй перебор с тем же счётчиком. Индекс выходил за конец списка, и приложение падало во время загрузки плеера (`DiscordPresence.cpp`).
+
+## Qt WebEngine с кодеками собрана (2026-12-18)
+
+`tools/build-qtwebengine.sh` выполнен в WSL Ubuntu: `h264: true, aac: true`. В 8 ГБ памяти хватает только двух задач сборки (с четырьмя компилятор V8 падал от нехватки памяти), прерванная сборка продолжается с места остановки. Комната Windows + Linux в тестовом запуске ([[docs/Features/Player Test Launcher]]):
+- VK и YouTube идут вровень с Windows (расхождение до 0,13 с).
+- Google Drive играет, но в WSL отстаёт на 2–6 с: видео декодируется процессором.
+- Vimeo: `PlaybackError` от плеера Vimeo. Обычный MP4 с H.264 и AAC играет, а потоковое видео Vimeo (MSE, `avc1.640015` + `mp4a.40.2`) буферизуется, но не отдаёт ни кадра. Не проверено на Linux вне WSL.
+- Rutube в этот раз не начал играть и у Windows — повторить отдельно.

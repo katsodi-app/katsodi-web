@@ -17,7 +17,9 @@
  *   play() pause() seek(seconds) volume(0..100) rate(0.85..1.15) unload()
  *   (rate: a gentle catch-up the room's sync uses instead of a seek, where
  *   the player supports it; 1 is normal speed)
- *   poll() -> { generation, ready, playing, position, duration, error, events[] }
+ *   poll() -> { generation, ready, playing, position, duration, error, events[],
+ *   rate, live }: rate says whether this player can change its speed now (the
+ *   sync seeks the others instead), live that it has no timeline to follow.
  */
 
 export const PLAYER_ORIGINS = [
@@ -38,6 +40,8 @@ const SCRIPT = String.raw`
   // When position was sampled (poll() extrapolates while playing, so the
   // room's sync sees where the player is now, not up to half a second ago).
   let sampledAt = 0;
+  // Whether the last sample had moved: a player that buffers stays where it is.
+  let moving = false;
   // What plays, as the provider describes it (SoundCloud: the performer,
   // cover and length of the current sound), or null.
   let meta = null;
@@ -47,6 +51,28 @@ const SCRIPT = String.raw`
   // The previous player when the next source is of the same kind: it loads
   // the next track in place instead of a new frame (much faster switches).
   let reuse = null;
+  // A position a provider only reports now and then, read in between.
+  function clock() {
+    let value = 0, at = 0;
+    return {
+      set(next) { value = next; at = performance.now(); },
+      now: () => (playing && at ? value + Math.min(1.5, (performance.now() - at) / 1000) : value),
+    };
+  }
+  // The frames whose <video> the helper's frame script can speed up or slow
+  // down (window -> when it last reported): the gentle catch-up for players
+  // whose API has no speed. Apps without the script have none.
+  const speeds = new Map();
+  window.addEventListener("message", (event) => {
+    const s = event.data && event.data.katsodiFrame;
+    if (!s || typeof s !== "object" || !event.source) return;
+    if (s.video && s.rates && (speeds.size < 16 || speeds.has(event.source))) speeds.set(event.source, Date.now());
+    else speeds.delete(event.source);
+  });
+  const frameSpeeds = () => [...speeds].filter(([, at]) => Date.now() - at < 3000).map(([source]) => source);
+  const isLive = () => !!(adapter && adapter.live && adapter.live());
+  const ownRate = () => !!(adapter && adapter.rate && !(adapter.noRate && adapter.noRate()));
+  const canRate = () => !!adapter && !isLive() && (ownRate() || frameSpeeds().length > 0);
   const emit = (type) => { events.push(type); if (events.length > 20) events.shift(); };
   const loaded = {};
   function script(src, test) {
@@ -135,13 +161,7 @@ const SCRIPT = String.raw`
     return {
       play: () => player.playVideo(), pause: () => player.pauseVideo(),
       seek: (s) => player.seekTo(s, true), volume: (v) => player.setVolume(v),
-      // YouTube offers a fixed list of speeds: the closest one near normal, if any.
-      rate: (r) => {
-        const near = (player.getAvailablePlaybackRates ? player.getAvailablePlaybackRates() : [1])
-          .filter((x) => x >= 0.85 && x <= 1.15)
-          .reduce((best, x) => (Math.abs(x - r) < Math.abs(best - r) ? x : best), 1);
-        if (player.getPlaybackRate && player.getPlaybackRate() !== near) player.setPlaybackRate(near);
-      },
+      // No rate: the API offers only fixed speeds, none near normal.
       time: async () => player.getCurrentTime() || 0, length: async () => player.getDuration() || 0,
       destroy: () => player.destroy(),
       kind: "youtube", reusable: true, player, holder, controls,
@@ -161,10 +181,12 @@ const SCRIPT = String.raw`
     player.on("ended", () => { playing = false; emit("ended"); });
     player.on("seeked", () => emit("seek"));
     player.on("error", () => fail("provider", mine));
+    // Many videos refuse a speed (their owner's plan has none).
+    let refused = false;
     return {
       play: () => player.play().catch(() => fail("blocked", mine)), pause: () => player.pause().catch(() => {}),
       seek: (s) => player.setCurrentTime(s).catch(() => {}), volume: (v) => player.setVolume(v / 100).catch(() => {}),
-      rate: (r) => player.setPlaybackRate(r).catch(() => {}),
+      rate: (r) => player.setPlaybackRate(r).catch(() => { refused = true; }), noRate: () => refused,
       time: () => player.getCurrentTime().catch(() => 0), length: () => player.getDuration().catch(() => 0),
       destroy: () => player.destroy().catch(() => {}),
     };
@@ -251,20 +273,22 @@ const SCRIPT = String.raw`
     const controller = await new Promise((resolve) =>
       api.createController(mount, { uri: "spotify:track:" + id, width: "100%", height: "100%" }, resolve));
     let paused = true;
+    const time = clock();
     controller.addListener("playback_update", (e) => {
       if (mine !== generation || !e || !e.data) return;
-      position = (e.data.position || 0) / 1000;
+      const now = (e.data.position || 0) / 1000;
+      time.set(now);
       if (e.data.duration) duration = e.data.duration / 1000;
       if (e.data.isPaused !== paused) {
         paused = e.data.isPaused;
         playing = !paused;
-        emit(paused ? (duration && position >= duration - 0.6 ? "ended" : "pause") : "play");
+        emit(paused ? (duration && now >= duration - 0.6 ? "ended" : "pause") : "play");
       }
     });
     return {
       play: () => controller.resume ? controller.resume() : controller.play(), pause: () => controller.pause(),
       seek: (s) => controller.seek(s), volume: () => {},
-      time: async () => position, length: async () => duration,
+      time: async () => time.now(), length: async () => duration,
       destroy: () => controller.destroy(),
     };
   }
@@ -297,12 +321,13 @@ const SCRIPT = String.raw`
     url.searchParams.set("js_api", "1");
     const el = frame(url.href);
     const target = url.origin;
-    let state = "uninited", time = 0, length = 0;
+    let state = "uninited", length = 0;
+    const time = clock();
     const send = (m) => { if (el.contentWindow) el.contentWindow.postMessage(m, target); };
     const listener = (event) => {
       if (event.source !== el.contentWindow || event.origin !== target) return;
       const data = event.data || {};
-      if (typeof data.time === "number") time = data.time;
+      if (typeof data.time === "number") time.set(data.time);
       if (typeof data.duration === "number") length = data.duration;
       if (typeof data.state === "string") state = data.state;
       if (mine !== generation) return;
@@ -314,7 +339,9 @@ const SCRIPT = String.raw`
     window.addEventListener("message", listener);
     await new Promise((resolve, reject) => {
       const poke = setInterval(() => send({ method: "init" }), 500);
-      const timer = setTimeout(() => { clearInterval(poke); reject(new Error("sdk")); }, 20000);
+      // VK's own servers may take long (measured: 2 to 7 s for one sign-in
+      // request, several in a row); the app offers to load again meanwhile.
+      const timer = setTimeout(() => { clearInterval(poke); reject(new Error("sdk")); }, 45000);
       const ready = (event) => {
         if (event.source !== el.contentWindow || !event.data || event.data.event !== "inited") return;
         clearInterval(poke); clearTimeout(timer); window.removeEventListener("message", ready); resolve();
@@ -324,7 +351,7 @@ const SCRIPT = String.raw`
     return {
       play: () => send({ method: "play" }), pause: () => send({ method: "pause" }),
       seek: (s) => send({ method: "seek", time: s }), volume: (v) => send({ method: "set_volume", volume: v / 100 }),
-      time: async () => time, length: async () => length,
+      time: async () => time.now(), length: async () => length,
       destroy: () => { window.removeEventListener("message", listener); el.remove(); },
     };
   }
@@ -372,7 +399,8 @@ const SCRIPT = String.raw`
         if (Math.abs(t - expected) > 1.5 && !looped) emit("seek");
       } else if (data.type === "onPlayerError" && value && value.errorCode !== 3002) {
         // 1002 VIDEO_EMBED_BANNED: the author does not allow embedding.
-        fail(value.errorCode === 1002 ? "embed_blocked" : "provider", mine);
+        // 2005 TOO_MANY_REQUESTS passes by itself: "sdk", which the app tries again.
+        fail(value.errorCode === 1002 ? "embed_blocked" : value.errorCode === 2005 ? "sdk" : "provider", mine);
       }
     };
     window.addEventListener("message", listener);
@@ -422,6 +450,7 @@ const SCRIPT = String.raw`
       play: () => player.play(), pause: () => player.pause(),
       seek: (s) => { if (!live) player.seek(s); },
       volume: (v) => { player.setMuted(v === 0); player.setVolume(v / 100); },
+      live: () => live,
       time: async () => (live ? 0 : player.getCurrentTime() || 0), length: async () => (live ? 0 : player.getDuration() || 0),
       destroy: () => stage.replaceChildren(),
     };
@@ -443,7 +472,8 @@ const SCRIPT = String.raw`
     frame(url.href);
     // Every frame that reports, by window; the one with the video leads.
     const frames = new Map();
-    let lead = null, wanted = "", wantedSeek = -1, wantedVolume = -1;
+    let lead = null, wanted = "", wantedSeek = -1, wantedSeekAt = 0, wantedVolume = -1;
+    const time = clock();
     // Some players undo a command (they resume after a pause, or a cover
     // swallows the first play): while the video does otherwise than the
     // room wants, the wish is repeated (every 1.5 s; never after the end).
@@ -457,23 +487,29 @@ const SCRIPT = String.raw`
     }
     function apply() {
       if (wanted) send(wanted, 0);
-      if (wantedSeek >= 0 && lead && lead.duration > 0) { send("seek", wantedSeek); wantedSeek = -1; }
+      // Asked before there was a video: the room has moved on meanwhile.
+      if (wantedSeek >= 0 && lead && lead.duration > 0) {
+        send("seek", wantedSeek + (wanted === "play" ? (Date.now() - wantedSeekAt) / 1000 : 0));
+        wantedSeek = -1;
+      }
       if (wantedVolume >= 0) send("volume", wantedVolume);
     }
     const listener = (event) => {
       const s = event.data && event.data.katsodiFrame;
       if (!s || typeof s !== "object" || !event.source || mine !== generation) return;
       const entry = { source: event.source, at: Date.now(), video: !!s.video, playing: !!s.playing,
-                      position: Math.max(0, Number(s.position) || 0), duration: Math.max(0, Number(s.duration) || 0) };
+                      position: Math.max(0, Number(s.position) || 0), duration: Math.max(0, Number(s.duration) || 0),
+                      // Older helpers do not say: pressed as before.
+                      loaded: s.loaded !== false, gate: !!s.gate };
       if (frames.size < 16 || frames.has(event.source)) frames.set(event.source, entry);
       if (!entry.video) return;
       const changed = !lead || lead.source !== event.source;
       if (changed && fresh(lead) && lead.duration >= entry.duration) return;
       lead = entry;
       if (changed) apply();
-      position = entry.position;
       duration = entry.duration;
       playing = entry.playing;
+      time.set(entry.position);
       if (Array.isArray(s.events))
         for (const ev of s.events.slice(0, 8)) if (["play", "pause", "ended", "seek"].includes(ev)) {
           emit(ev);
@@ -486,19 +522,27 @@ const SCRIPT = String.raw`
     };
     window.addEventListener("message", listener);
     // No video yet while play is wanted: a cover waits for its click. The
-    // helper presses the player's middle, at most four times per source, 6 s apart.
+    // helper presses the player's middle, at most four times per source, 4 s
+    // apart, and only once the player is there (a press while it still loads
+    // is lost). An age question is the person's own to answer.
     let presses = 0, pressedAt = 0;
+    const openedAt = Date.now();
     const nudge = setInterval(() => {
       if (mine !== generation || fresh(lead) || wanted !== "play") return;
-      if (presses < 4 && Date.now() - pressedAt > 6000) { presses += 1; pressedAt = Date.now(); press = true; }
-    }, 1000);
+      const there = [...frames.values()].filter(fresh);
+      if (!there.length || there.some((entry) => entry.gate)) return;
+      // Not held up for long by one slow frame inside (an advert).
+      if (there.some((entry) => !entry.loaded) && Date.now() - openedAt < 8000) return;
+      if (presses < 4 && Date.now() - pressedAt > 4000) { presses += 1; pressedAt = Date.now(); press = true; }
+    }, 500);
     return {
       play: () => { wanted = "play"; send("play", 0); },
       pause: () => { wanted = "pause"; send("pause", 0); },
       // A live stream (no length) is never seeked.
-      seek: (s) => { if (fresh(lead)) { if (lead.duration > 0) send("seek", s); } else wantedSeek = s; },
+      seek: (s) => { if (fresh(lead)) { if (lead.duration > 0) send("seek", s); } else { wantedSeek = s; wantedSeekAt = Date.now(); } },
       volume: (v) => { wantedVolume = v; send("volume", v); },
-      time: async () => position, length: async () => duration,
+      live: () => !!fresh(lead) && !(lead.duration > 0),
+      time: async () => time.now(), length: async () => duration,
       destroy: () => { clearInterval(nudge); window.removeEventListener("message", listener); stage.replaceChildren(); },
     };
   }
@@ -550,7 +594,7 @@ const SCRIPT = String.raw`
     return {
       play: () => el.play().catch(() => fail("blocked", mine)), pause: () => el.pause(),
       seek: (s) => { if (!live()) el.currentTime = s; }, volume: (v) => { el.volume = v / 100; },
-      rate: (r) => { if (!live()) el.playbackRate = r; },
+      rate: (r) => { if (!live()) el.playbackRate = r; }, live,
       time: async () => (live() ? 0 : el.currentTime || 0), length: async () => (live() ? 0 : el.duration || 0),
       destroy: () => { el.pause(); el.removeAttribute("src"); el.load(); stage.replaceChildren(); },
     };
@@ -571,7 +615,7 @@ const SCRIPT = String.raw`
   setInterval(async () => {
     const current = adapter, mine = generation;
     if (!current) return;
-    try { const t = await current.time(); if (mine === generation) { position = t; sampledAt = performance.now(); } } catch {}
+    try { const t = await current.time(); if (mine === generation) { moving = t > position + 0.02; position = t; sampledAt = performance.now(); } } catch {}
     if (!duration) { try { const d = await current.length(); if (mine === generation) duration = d; } catch {} }
   }, 250);
   // keep: the next source is of the same kind and reuses this player.
@@ -580,7 +624,8 @@ const SCRIPT = String.raw`
     reuse = keep && adapter && adapter.reusable ? adapter : null;
     if (adapter && !reuse) { try { adapter.destroy(); } catch {} }
     if (!reuse) stage.replaceChildren();
-    adapter = null; ready = false; playing = false; error = ""; duration = 0; position = 0; sampledAt = 0; events = []; meta = null; press = false;
+    adapter = null; ready = false; playing = false; error = ""; duration = 0; position = 0; sampledAt = 0; moving = false; events = []; meta = null; press = false;
+    speeds.clear();
   }
   window.katsodi = Object.freeze({
     load(next, kind, source, controls) {
@@ -600,15 +645,21 @@ const SCRIPT = String.raw`
     pause() { if (adapter) adapter.pause(); },
     seek(s) { s = Number(s); if (adapter && isFinite(s) && s >= 0 && s <= 172800) adapter.seek(s); },
     volume(v) { v = Number(v); if (adapter && isFinite(v)) adapter.volume(Math.max(0, Math.min(100, v))); },
-    rate(r) { r = Number(r); if (adapter && adapter.rate && isFinite(r)) adapter.rate(Math.max(0.85, Math.min(1.15, r))); },
+    rate(r) {
+      r = Math.max(0.85, Math.min(1.15, Number(r) || 1));
+      if (!adapter || isLive()) return;
+      if (ownRate()) adapter.rate(r);
+      else for (const source of frameSpeeds()) { try { source.postMessage({ katsodiCommand: { op: "rate", value: r } }, "*"); } catch {} }
+    },
     unload: () => unload(false),
     // Synchronous: the helper's runJavaScript does not await promises, so
     // the position is sampled by the timer below and read here.
     poll() {
-      // Where the player is now: the last sample moved on by the time since.
-      const since = playing && sampledAt ? Math.min(1, (performance.now() - sampledAt) / 1000) : 0;
+      // Where the player is now: the last sample moved on by the time since
+      // (a player that buffers has not moved).
+      const since = playing && moving && sampledAt ? Math.min(1, (performance.now() - sampledAt) / 1000) : 0;
       const now = duration > 0 ? Math.min(duration, position + since) : position;
-      const out = { generation, ready, playing, position: now, duration, error, events, codecs, meta, rate: true };
+      const out = { generation, ready, playing, position: now, duration, error, events, codecs, meta, rate: canRate(), live: isLive() };
       if (press) { out.press = { x: Math.round(innerWidth / 2), y: Math.round(innerHeight / 2) }; press = false; }
       events = [];
       return JSON.stringify(out);

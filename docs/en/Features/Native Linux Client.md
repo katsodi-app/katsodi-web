@@ -12,7 +12,7 @@ tags: [katsodi/feature, katsodi/desktop, katsodi/native, katsodi/linux]
 > English · [[docs/Features/Native Linux Client|Russian original]]
 
 ## Purpose
-The same C++/Qt Quick Katsodi client as [[docs/en/Features/Native Desktop Client]], built for Linux from the same code with no fork. Screens, QML and strings are shared. System differences sit behind interfaces in `native-desktop/src/platform/`, and QML asks the `Platform` singleton "what can be done here" rather than "which system is this". The brief and every decision: LINUX_APP_SPEC.
+The same C++/Qt Quick Katsodi client as [[docs/en/Features/Native Desktop Client]], built for Linux from the same code with no fork. Screens, QML and strings are shared. System differences sit behind interfaces in `desktop/src/platform/`, and QML asks the `Platform` singleton "what can be done here" rather than "which system is this". The brief and every decision: LINUX_APP_SPEC.
 
 ## Users and roles
 The same as the Windows client: guests, signed-in accounts, room roles from the server. The client grants nothing by itself.
@@ -31,6 +31,7 @@ The same as the Windows client: guests, signed-in accounts, room roles from the 
 - One instance per user: lock and socket in `$XDG_RUNTIME_DIR`, owner-only access.
 - The Chromium sandbox is always on; release builds ignore user `QTWEBENGINE_CHROMIUM_FLAGS` and the debugging port.
 - "Auto" mode treats a computer as low-end with ≤ 2 GiB (counting the cgroup limit), ≤ 2 threads, the power-saver profile or software rendering (llvmpipe).
+- WSL (development only, `src/platform/WslGraphics.h`): with `/dev/dxg` present the app sets `GALLIUM_DRIVER=d3d12` itself (otherwise Mesa draws on the CPU with llvmpipe and players run at ~1 fps) and `QT_QPA_PLATFORM=xcb;wayland` (the WSLg compositor sends a 0×0 size for a maximized window and Qt on Wayland is disconnected with a protocol error). The person's own values of these variables always win; outside WSL nothing changes.
 - "Reduce motion" follows the desktop setting live: the portal `reduced-motion` key, GNOME `enable-animations` or KDE `AnimationDurationFactor`.
 - Updates: the AppImage downloads the new version, checks SHA-256 and the OpenPGP signature against the release key built into the app, and replaces the file. Flatpak and others only report the new version.
 
@@ -76,3 +77,17 @@ See LINUX_APP_SPEC §14. Done and verified on 2026-12-07 (WSL2 Ubuntu 26.04, WSL
 - [[docs/en/Features/Native Desktop Client]]
 - [[docs/en/Features/Native API Server]]
 - LINUX_APP_SPEC
+
+## Why only YouTube plays on Linux (2026-12-17)
+
+Measured in the running app's player: `h264: false, aac: false` with `vp9, opus, mp3: true`. The prebuilt Qt WebEngine has `webengine_proprietary_codecs=OFF`, and the build with codecs (`tools/build-qtwebengine.sh`, decisions D-2 and E-2) has not been run yet. VK, Vimeo, Drive, OK and SoundCloud load and stay at zero: nothing can decode them. YouTube sends VP9/Opus and keeps level with Windows. The app's code cannot fix this: the toolchain needs a WebEngine with codecs, then a rebuild.
+
+Fixed a crash: without Discord running the app tries its sockets in turn, and a room update started a second search with the same counter. The index ran past the end of the list and the app crashed while the player was loading (`DiscordPresence.cpp`).
+
+## Qt WebEngine with codecs built (2026-12-18)
+
+`tools/build-qtwebengine.sh` ran in WSL Ubuntu: `h264: true, aac: true`. With 8 GB of memory only two build jobs fit (with four the V8 compiler ran out of memory); an interrupted build goes on where it stopped. A Windows + Linux room in the test launcher ([[docs/en/Features/Player Test Launcher]]):
+- VK and YouTube keep level with Windows (within 0.13 s).
+- Google Drive plays but lags 2–6 s in WSL: the video is decoded on the CPU.
+- Vimeo: `PlaybackError` from Vimeo's player. A plain H.264/AAC MP4 plays, but Vimeo's streamed video (MSE, `avc1.640015` + `mp4a.40.2`) buffers and never gives a frame. Not checked on Linux outside WSL.
+- Rutube did not start this time on Windows either — to be repeated on its own.

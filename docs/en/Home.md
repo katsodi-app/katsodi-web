@@ -59,6 +59,7 @@ Each feature is a note made from [[docs/en/Features/Feature Template]]: status, 
 > - [[docs/en/Features/Room Preview]]
 > - [[docs/en/Features/Room Lifecycle]]
 > - [[docs/en/Features/Room Invitations]]
+> - [[docs/en/Features/Friend Room Invitations]] — invite a friend to a room: an on-screen card and a notification for 3 minutes (desktop and Android).
 > - [[docs/en/Features/Private Rooms and Invites]]
 > - [[docs/en/Features/Fandom Rooms]]
 > - [[docs/en/Features/Recommendations]] — “For you”: one algorithm for the website and the apps, a reason on every room, and the optional katsodi_taste cookie only with consent.
@@ -68,6 +69,7 @@ Each feature is a note made from [[docs/en/Features/Feature Template]]: status, 
 > [!tip] ▶️ Player and media
 > - [[docs/en/Features/Room Player]]
 > - [[docs/en/Features/Shared Playback]]
+> - [[docs/en/Features/Player Test Launcher]] — development only: several copies of the app in one test room.
 > - [[docs/en/Features/Room Queue]]
 > - [[docs/en/Features/Content Providers]]
 > - [[docs/en/Features/Player Discovery]]
