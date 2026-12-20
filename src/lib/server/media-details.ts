@@ -19,8 +19,9 @@ const pending = new Map<string, Promise<MediaDetails | null>>();
 export async function mediaDetails(url: string): Promise<MediaDetails | null> {
   // A Spotify track: its widget names the artists (Spotify's oEmbed does not).
   // Playlists and albums likewise get their cover and owner from the widget.
+  // Shared links carry ?si=… (tracking): only the id counts.
   const spotify = inspectSource(url)?.url.match(
-    /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist|album)\/([A-Za-z0-9]{22})\/?$/,
+    /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|playlist|album)\/([A-Za-z0-9]{22})\/?(?:[?#].*)?$/,
   );
   if (spotify) {
     const details = await spotifyTrackDetails(

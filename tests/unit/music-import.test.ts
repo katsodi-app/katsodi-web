@@ -163,18 +163,26 @@ describe("playlist import", () => {
     expect(r.status === "ok" && r.urls.length).toBe(IMPORT_LIMIT);
     expect(r.status === "ok" && r.capped).toBe(true);
   });
-  it("says which key is missing, and reports private or empty playlists", async () => {
+  it("reads the public page without a key, and reports private or empty playlists", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "");
+    fetchMock.mockReturnValueOnce(
+      Promise.resolve(
+        new Response(
+          '<script>var ytInitialData = {"a":[{"lockupViewModel":{"contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_VIDEO"}}]};</script>',
+          { status: 200 },
+        ),
+      ),
+    );
     expect(
       await resolveImport(
         "https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
       ),
-    ).toEqual({
-      status: "error",
-      code: "unconfigured",
-      service: "YouTube",
+    ).toMatchObject({
+      status: "ok",
+      urls: ["https://www.youtube.com/watch?v=abcdefghijk"],
+      source: "YouTube",
     });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(String(fetchMock.mock.calls[0][0])).toContain("www.youtube.com/playlist?list=");
     fetchMock.mockReturnValueOnce(reply(404, { error: "notFound" }));
     vi.stubEnv("YOUTUBE_API_KEY", "k");
     expect(

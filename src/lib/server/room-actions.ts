@@ -6,9 +6,11 @@ import { currentAccount } from "@/lib/supabase/server";
 import { isStickerId, CHAT_IMAGE_BUCKET } from "@/lib/chat-media";
 import { embedCodeSource, inspectSource } from "@/lib/providers";
 import { playbackSchema, syncSource } from "@/lib/playback";
-import { resolveImport } from "./playlist-import";
+import { IMPORT_LIMIT, resolveImport } from "./playlist-import";
+import { classifyLink } from "@/lib/music-links";
 import { createRoom, importFailure } from "./room-operations";
 import { redeemInviteToken } from "./invite-operations";
+import { canonicalMusicLink } from "./music-link-resolve";
 import {
   uuid,
   messageSchema,
@@ -235,12 +237,15 @@ export async function addToQueue(
   form: FormData,
 ): Promise<ActionResult> {
   const room = uuid.safeParse(form.get("room")),
-    url = form.get("url");
-  const source = typeof url === "string" ? inspectSource(url) : null;
-  if (!room.success || !source) return { status: "error", code: "invalid" };
+    raw = form.get("url");
+  // Pasted text works too: the link in it, short links opened (music-link-resolve).
+  const url =
+    typeof raw === "string" && raw.length <= 4096 ? await canonicalMusicLink(raw) : null;
+  const source = url ? inspectSource(url) : null;
+  if (!room.success || !url || !source) return { status: "error", code: "invalid" };
   return mutate("add_room_queue", {
     p_room: room.data,
-    p_url: (url as string).trim(),
+    p_url: url,
   });
 }
 export async function removeFromQueue(
@@ -277,8 +282,10 @@ export async function importToQueue(
   form: FormData,
 ): Promise<ActionResult> {
   const room = uuid.safeParse(form.get("room")),
-    url = form.get("url");
-  if (!room.success || typeof url !== "string" || url.length > 2048)
+    raw = form.get("url");
+  const url =
+    typeof raw === "string" && raw.length <= 4096 ? await canonicalMusicLink(raw) : null;
+  if (!room.success || !url || url.length > 2048)
     return { status: "error", code: "invalid" };
   const { client, user } = await currentAccount();
   if (!client) return { status: "error", code: "unconfigured" };
@@ -336,6 +343,49 @@ export async function importToQueue(
         capped: found.capped,
         ...(found.playlist ? { playlist: found.playlist } : {}),
       },
+    };
+  } catch {
+    return { status: "error", code: "failed" };
+  }
+}
+/**
+ * Music rooms: queue a list of track links at once (the apps send the
+ * tracks they matched: YouTube versions of Spotify tracks, or the Spotify
+ * links themselves). Every link must be a single track Katsodi plays; the
+ * database keeps what fits in the queue and limits how often.
+ */
+export async function addManyToQueue(roomId: string, links: unknown): Promise<ActionResult> {
+  const room = uuid.safeParse(roomId);
+  if (!room.success || !Array.isArray(links) || links.length === 0 || links.length > IMPORT_LIMIT)
+    return { status: "error", code: "invalid" };
+  const urls: string[] = [];
+  for (const raw of links) {
+    if (typeof raw !== "string" || raw.length > 2048) return { status: "error", code: "invalid" };
+    const link = classifyLink(raw);
+    if (!link || link.kind !== "single" || !inspectSource(raw)) return { status: "error", code: "invalid" };
+    urls.push(raw.trim());
+  }
+  const { client, user } = await currentAccount();
+  if (!client) return { status: "error", code: "unconfigured" };
+  if (!user) return { status: "error", code: "auth" };
+  try {
+    const { data, error } = await client.rpc("add_room_queue_many", { p_room: room.data, p_urls: urls });
+    if (error)
+      return {
+        status: "error",
+        code: error.message.includes("slow_down")
+          ? "rateLimit"
+          : error.message.includes("queue_full")
+            ? "queueFull"
+            : error.message.includes("music_only")
+              ? "musicOnly"
+              : "failed",
+      };
+    return {
+      status: "success",
+      code: "imported",
+      service: "Spotify",
+      imported: { added: Number(data) || 0, found: urls.length, capped: false },
     };
   } catch {
     return { status: "error", code: "failed" };

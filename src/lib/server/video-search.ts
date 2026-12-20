@@ -138,7 +138,8 @@ export function rutubeHits(body: unknown): VideoHit[] {
   return hits;
 }
 
-async function youtube(query: string): Promise<VideoHit[]> {
+/** YouTube results for `query` alone (the Spotify track matcher uses it). */
+export async function youtube(query: string): Promise<VideoHit[]> {
   const response = await fetch(
     `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=ru&gl=RU`,
     {

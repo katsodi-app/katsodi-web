@@ -50,9 +50,85 @@ async function json(url: string, init?: RequestInit) {
   };
 }
 
+/**
+ * A playlist's or album's videos from its public page (ytInitialData), the
+ * same way the search reads YouTube without keys: the first ~100 entries.
+ * Exported for tests.
+ */
+export function youtubePlaylistPage(html: string): { ids: string[]; title: string | null; owner: string | null } {
+  const start = html.indexOf("var ytInitialData = ");
+  const end = start < 0 ? -1 : html.indexOf(";</script>", start);
+  if (start < 0 || end < 0) return { ids: [], title: null, owner: null };
+  let data: unknown;
+  try {
+    data = JSON.parse(html.slice(start + "var ytInitialData = ".length, end));
+  } catch {
+    return { ids: [], title: null, owner: null };
+  }
+  const ids: string[] = [];
+  let title: string | null = null,
+    owner: string | null = null;
+  const text = (value: unknown) => {
+    const node = value as { simpleText?: unknown; runs?: { text?: unknown }[]; content?: unknown } | null;
+    const found = node?.simpleText ?? node?.content ?? node?.runs?.map((run) => run.text).join("");
+    return typeof found === "string" && found.trim() ? found.trim().replace(/\s+/g, " ").slice(0, 200) : null;
+  };
+  const walk = (node: unknown, depth: number) => {
+    if (!node || typeof node !== "object" || depth > 40 || ids.length >= IMPORT_LIMIT) return;
+    const record = node as Record<string, unknown>;
+    // Older pages: playlistVideoRenderer; since 2026: lockupViewModel (contentId).
+    const video = (record.playlistVideoRenderer ?? record.playlistPanelVideoRenderer) as { videoId?: unknown } | undefined;
+    const lockup = record.lockupViewModel as { contentId?: unknown; contentType?: unknown } | undefined;
+    const id = video?.videoId ?? (lockup && String(lockup.contentType ?? "").includes("VIDEO") ? lockup.contentId : undefined);
+    if (typeof id === "string" && /^[A-Za-z0-9_-]{11}$/.test(id)) {
+      if (!ids.includes(id)) ids.push(id);
+      return;
+    }
+    const meta = record.playlistMetadataRenderer as { title?: unknown } | undefined;
+    if (meta && typeof meta.title === "string" && !title) title = meta.title.trim().slice(0, 200) || null;
+    const header = (record.playlistHeaderRenderer ?? record.pageHeaderRenderer) as Record<string, unknown> | undefined;
+    if (header && !owner) owner = text(header.ownerText) ?? null;
+    if (header && !title) title = text(header.pageTitle) ?? text(header.title) ?? null;
+    for (const value of Object.values(record)) walk(value, depth + 1);
+  };
+  walk(data, 0);
+  return { ids, title, owner };
+}
+
+async function youtubePlaylistWithoutKey(id: string): Promise<ImportResult> {
+  const response = await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(id)}&hl=en`, {
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      Accept: "text/html",
+      "Accept-Language": "en,ru;q=0.8",
+      // Europe: YouTube asks for cookie consent first; this answers "reject all".
+      Cookie: "SOCS=CAI",
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+    },
+  });
+  if (response.status === 404) return fail("notFound", "YouTube");
+  if (!response.ok) return fail("failed", "YouTube");
+  const html = await response.text();
+  const page = youtubePlaylistPage(html.length > 8 * 1024 * 1024 ? "" : html);
+  if (!page.ids.length) return fail(page.title ? "empty" : "notFound", "YouTube");
+  return {
+    status: "ok",
+    urls: page.ids.map((video) => `https://www.youtube.com/watch?v=${video}`),
+    source: "YouTube",
+    capped: false,
+    ...(page.title
+      ? { playlist: { title: page.title, cover: `https://i.ytimg.com/vi/${page.ids[0]}/hqdefault.jpg`, owner: page.owner } }
+      : {}),
+  };
+}
+
 async function youtubePlaylist(id: string): Promise<ImportResult> {
   const key = process.env.YOUTUBE_API_KEY;
-  if (!key) return fail("unconfigured", "YouTube");
+  // Without the API key, the playlist's public page (albums of YouTube Music too).
+  if (!key) return youtubePlaylistWithoutKey(id);
   const urls: string[] = [];
   let page = "";
   do {

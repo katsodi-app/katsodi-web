@@ -1,5 +1,6 @@
 import { uuid } from "@/lib/server/contracts";
 import { resolveMediaForRoom } from "@/lib/server/media-resolve";
+import { canonicalMusicLink } from "@/lib/server/music-link-resolve";
 import {
   nativeError,
   nativeOk,
@@ -32,7 +33,7 @@ export async function POST(
       body.url.length > 4096
     )
       return nativeError("invalid_request", requestId);
-    const media = await resolveMediaForRoom(roomId, body.url);
+    const media = await resolveMediaForRoom(roomId, (await canonicalMusicLink(body.url)) ?? body.url);
     if (media === "auth") return nativeError("auth_required", requestId);
     if (media === null) return nativeError("not_found", requestId);
     return nativeOk({ media }, requestId);

@@ -1,5 +1,6 @@
-import { addToQueue, importToQueue } from "@/lib/server/room-actions";
+import { addManyToQueue, addToQueue, importToQueue } from "@/lib/server/room-actions";
 import { classifyLink } from "@/lib/music-links";
+import { canonicalMusicLink } from "@/lib/server/music-link-resolve";
 import { initialResult } from "@/lib/server/contracts";
 import {
   actionErrorCode,
@@ -27,10 +28,21 @@ export async function POST(
     const { roomId } = await params;
     const body = await readJsonObject(request);
     const keys = Object.keys(body);
+    // A list of track links at once (the tracks …/queue/match found).
+    if (keys.length === 1 && keys[0] === "urls") {
+      const result = await addManyToQueue(roomId, body.urls);
+      if (result.status !== "success") return nativeError(actionErrorCode(result), requestId);
+      return nativeOk({ queued: true, imported: result.imported }, requestId, 201);
+    }
     if (keys.length !== 1 || keys[0] !== "url")
       return nativeError("invalid_request", requestId);
-    const form = formFrom({ room: roomId, url: body.url });
-    const link = typeof body.url === "string" ? classifyLink(body.url) : null;
+    // Pasted text works too: the link in it, short and YouTube Music links opened.
+    const url =
+      typeof body.url === "string" && body.url.length <= 4096
+        ? ((await canonicalMusicLink(body.url)) ?? body.url)
+        : body.url;
+    const form = formFrom({ room: roomId, url });
+    const link = typeof url === "string" ? classifyLink(url) : null;
     const playlist = !!link && link.kind !== "single";
     const result = playlist
       ? await importToQueue(initialResult, form)

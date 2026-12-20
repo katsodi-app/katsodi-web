@@ -234,10 +234,11 @@ describe("native queue", () => {
   it("adds a link through the shared action and rejects anything else", async () => {
     mocks.addToQueue.mockImplementation(async (_prev: unknown, form: FormData) => {
       expect(form.get("room")).toBe(roomId);
-      expect(form.get("url")).toBe("https://youtu.be/x");
+      // Pasted text gives its link, in the usual spelling.
+      expect(form.get("url")).toBe("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
       return { status: "success", code: "saved" };
     });
-    expect((await queue(jsonRequest(url, { url: "https://youtu.be/x" }), params)).status).toBe(201);
+    expect((await queue(jsonRequest(url, { url: "Watch this: https://youtu.be/dQw4w9WgXcQ?si=abc" }), params)).status).toBe(201);
     for (const body of [{ url: "https://youtu.be/x", position: 1 }, { link: "x" }, {}])
       expect((await queue(jsonRequest(url, body), params)).status).toBe(400);
     mocks.addToQueue.mockResolvedValue({ status: "error", code: "queueFull" });
