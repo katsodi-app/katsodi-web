@@ -77,3 +77,29 @@ export async function soundcloudSetFromPage(
     return null;
   }
 }
+
+/** A track page's length in seconds, from its hydration data (exported for tests). */
+export function readSoundcloudDuration(html: string): number | null {
+  const match = html.match(/window\.__sc_hydration\s*=\s*(\[[\s\S]*?\]);\s*<\/script>/);
+  if (!match) return null;
+  try {
+    const data = JSON.parse(match[1]);
+    const sound = Array.isArray(data)
+      ? data.find((item) => item && typeof item === "object" && item.hydratable === "sound")
+      : null;
+    const ms = Number(sound?.data?.full_duration ?? sound?.data?.duration);
+    return Number.isFinite(ms) && ms > 0 && ms <= 172800000 ? Math.round(ms / 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A public track's length in seconds, from its page; null when it cannot be read. */
+export async function soundcloudTrackDuration(url: string): Promise<number | null> {
+  try {
+    const page = await publicPlayerPage(url, Date.now() + 6000);
+    return readSoundcloudDuration(page.body);
+  } catch {
+    return null;
+  }
+}

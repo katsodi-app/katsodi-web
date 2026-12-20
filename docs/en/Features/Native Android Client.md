@@ -72,6 +72,8 @@ The room you joined stays open on other screens (a room session outliving the ro
 ## Interface and states
 Phone: a bottom bar with Home, Rooms, Search in the middle (it opens the search screen, like the top row's button), Fandoms and Music, and a top row with search and the account. The account button opens a sheet with your card and "My profile" (signed in), then Mine, Friends, Settings, Discord and sign in or out; Mine left the bottom bar for it on 2026-12-07 and keeps the bars when opened. From 600 dp a compact rail, from 840 dp with labels. Design tokens port `K.qml`; fonts are Manrope (on Android 10+ its Latin and Cyrillic subsets are chained) and Oswald; icons are Phosphor 2.1.1 from the same data as the desktop app. Animation durations are zero in Low resource mode and with system animations off; Auto turns Low on with Battery Saver, on low-RAM devices and at severe thermal status.
 
+2026-12-21: a video room shows only the title and the channel's author under the player, with no note line; the Chat / Queue / About tabs are smaller, so the chat keeps its room. A music room also plays in the system media player (the same service as personal music, see [[docs/en/Features/Music Rooms]]).
+
 ## Technical implementation
 - Gradle Kotlin DSL with a version catalog; Hilt, Room, DataStore, OkHttp, kotlinx.serialization, Coil 3, Navigation Compose with typed routes.
 - Strings, palettes, the fandom catalogue, fonts, stickers and posters are never copied by hand: the `copyBundledAssets` build task takes them from `desktop/resources` and `public/images/fandoms`.

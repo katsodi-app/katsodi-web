@@ -150,3 +150,23 @@ export async function soundcloudPlaylist(
     capped: (playlist.track_count || playlist.tracks.length) > 300,
   };
 }
+
+/** Tracks for a search, through the API (keys); null without keys or when it fails. */
+export async function soundcloudSearchApi(
+  query: string,
+): Promise<(SoundcloudTrack & { duration?: number })[] | null> {
+  const token = await accessToken().catch(() => null);
+  if (!token) return null;
+  try {
+    const found = (await request(
+      `/tracks?q=${encodeURIComponent(query.slice(0, 120))}&limit=12&access=playable`,
+      token,
+    )) as unknown;
+    const list = Array.isArray(found)
+      ? found
+      : ((found as Resource).collection ?? []);
+    return list as (SoundcloudTrack & { duration?: number })[];
+  } catch {
+    return null;
+  }
+}

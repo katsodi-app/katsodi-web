@@ -617,14 +617,24 @@ const SCRIPT = String.raw`
     if (!current) return;
     try { const t = await current.time(); if (mine === generation) { moving = t > position + 0.02; position = t; sampledAt = performance.now(); } } catch {}
     if (!duration) { try { const d = await current.length(); if (mine === generation) duration = d; } catch {} }
+    // Some players stop at the very end and never say so (or keep saying
+    // "playing"): standing still in the last second and a half for 2.5 s
+    // counts as the end, once a track, so the next one can start.
+    if (mine !== generation) return;
+    const atEnd = playing && !moving && duration > 5 && position >= duration - 1.5;
+    if (!atEnd) stillAtEnd = 0;
+    else if (!stillAtEnd) stillAtEnd = performance.now();
+    else if (!endedHere && performance.now() - stillAtEnd > 2500) { endedHere = true; playing = false; emit("ended"); }
+    if (position < duration - 3) endedHere = false;
   }, 250);
+  let stillAtEnd = 0, endedHere = false;
   // keep: the next source is of the same kind and reuses this player.
   function unload(keep) {
     generation += 1;
     reuse = keep && adapter && adapter.reusable ? adapter : null;
     if (adapter && !reuse) { try { adapter.destroy(); } catch {} }
     if (!reuse) stage.replaceChildren();
-    adapter = null; ready = false; playing = false; error = ""; duration = 0; position = 0; sampledAt = 0; moving = false; events = []; meta = null; press = false;
+    adapter = null; ready = false; playing = false; stillAtEnd = 0; endedHere = false; error = ""; duration = 0; position = 0; sampledAt = 0; moving = false; events = []; meta = null; press = false;
     speeds.clear();
   }
   window.katsodi = Object.freeze({

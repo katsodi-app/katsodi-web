@@ -275,6 +275,15 @@ export function detectMedia(input: string): MediaDetection {
   }
 
   // SoundCloud: a track is synced (Widget API); a set plays per person.
+  // A set's track known only by id (api.soundcloud.com/tracks/<id>, as a
+  // set is read without API keys): the same track, by its other address.
+  if (host === "api.soundcloud.com" && /^\/tracks\/\d{1,15}\/?$/.test(url.pathname))
+    return detection("lookup", {
+      ...named("soundcloud", "SoundCloud"),
+      mediaType: "track",
+      support: everywhere(synced),
+      limitations: ["lookupNeeded"],
+    });
   if (["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"].includes(host)) {
     const track = /^\/[^/]+\/[^/]+\/?$/.test(url.pathname);
     const set = /^\/[^/]+\/sets\/[^/]+\/?$/.test(url.pathname);

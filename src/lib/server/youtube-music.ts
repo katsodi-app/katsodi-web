@@ -122,3 +122,34 @@ export async function musicSearch(query: string, kind: MusicHit["kind"] = "song"
   cache.set(key, { until: Date.now() + 30 * 60 * 1000, hits });
   return hits;
 }
+
+const lengths = new Map<string, { until: number; seconds: number | null }>();
+
+/**
+ * A YouTube video's length in seconds (its oEmbed has none), from the small
+ * video-details answer YouTube Music's player asks for; null when unknown.
+ * Only the details are read, never a stream.
+ */
+export async function youtubeLength(videoId: string): Promise<number | null> {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+  const cached = lengths.get(videoId);
+  if (cached && cached.until > Date.now()) return cached.seconds;
+  const response = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+    method: "POST",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+    headers: { "Content-Type": "application/json", Cookie: "SOCS=CAI" },
+    body: JSON.stringify({
+      context: { client: { clientName: "WEB_REMIX", clientVersion: "1.20241210.01.00", hl: "en", gl: "US" } },
+      videoId,
+    }),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const answer = (await response.json().catch(() => null)) as { videoDetails?: { lengthSeconds?: unknown; isLive?: unknown } } | null;
+  const value = Number(answer?.videoDetails?.lengthSeconds);
+  const seconds = answer?.videoDetails?.isLive !== true && Number.isFinite(value) && value > 0 && value <= 172800 ? value : null;
+  if (lengths.size > 5000) lengths.clear();
+  lengths.set(videoId, { until: Date.now() + 24 * 3600 * 1000, seconds });
+  return seconds;
+}

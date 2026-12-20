@@ -1,9 +1,11 @@
 import { readOembedDetails, type MediaDetails } from "../media";
-import { inspectSource } from "../providers";
+import { inspectSource, youtubeVideoId } from "../providers";
 import { spotifyTrackDetails } from "./spotify-embed";
 import { knownOembed } from "./oembed-providers";
 import { tiktokVideoPage } from "./tiktok-link";
 import { publicPlayerPage } from "./public-player-request";
+import { soundcloudTrackDuration } from "./soundcloud-page";
+import { youtubeLength } from "./youtube-music";
 
 const cache = new Map<
   string,
@@ -50,10 +52,25 @@ export async function mediaDetails(url: string): Promise<MediaDetails | null> {
         0,
         "json",
       );
-      return readOembedDetails(
+      const details = readOembedDetails(
         JSON.parse(document.body),
         official.provider.name,
       );
+      // SoundCloud's oEmbed has no length: a track page's data has it.
+      if (
+        details &&
+        !details.duration &&
+        official.provider.name === "SoundCloud" &&
+        /^https:\/\/(?:www\.|m\.)?soundcloud\.com\/[^/?#]+\/[^/?#]+\/?$/.test(url) &&
+        !/^https:\/\/[^/]+\/[^/]+\/(?:sets|tracks|likes|reposts|albums)\/?$/.test(url)
+      )
+        details.duration = await soundcloudTrackDuration(url);
+      // YouTube's oEmbed has no length either.
+      const video = official.provider.name === "YouTube" ? youtubeVideoId(new URL(url)) : null;
+      if (details && !details.duration && video) details.duration = await youtubeLength(video);
+      // A label's auto-made channel ("Artist - Topic") is the artist.
+      if (details?.author && video) details.author = details.author.replace(/s+-s+Topic$/, "");
+      return details;
     } catch {
       return null;
     }
