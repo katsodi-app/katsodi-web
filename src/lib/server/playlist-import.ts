@@ -2,7 +2,7 @@
 // API keys from the environment, which never reach the browser bundle.
 import { classifyLink } from "@/lib/music-links";
 import { soundcloudPlaylist } from "./soundcloud-api";
-import { spotifyEmbedEntity } from "./spotify-embed";
+import { spotifyEmbedEntity, type SpotifyEmbedTrack } from "./spotify-embed";
 import { soundcloudSetFromPage } from "./soundcloud-page";
 import type { PlaylistInfo } from "./contracts";
 
@@ -220,6 +220,46 @@ async function spotifyList(
         capped: urls.length > IMPORT_LIMIT || !!next,
       }
     : fail("empty", "Spotify");
+}
+
+/**
+ * Every track of a Spotify playlist or album with its title, artists and
+ * length, through the Spotify Web API (keys); null without keys, undefined
+ * when Spotify refused. The embed page lists only the first 100.
+ */
+export async function spotifyApiTracks(
+  kind: "playlist" | "album",
+  id: string,
+): Promise<SpotifyEmbedTrack[] | null | undefined> {
+  const token = await spotifyAccess();
+  if (token === null) return null;
+  if (!token) return undefined;
+  const tracks: SpotifyEmbedTrack[] = [];
+  let next: string | null =
+    kind === "playlist"
+      ? `https://api.spotify.com/v1/playlists/${id}/tracks?limit=100&fields=next,items(track(id,type,name,duration_ms,artists(name)))`
+      : `https://api.spotify.com/v1/albums/${id}/tracks?limit=50`;
+  while (next && tracks.length < IMPORT_LIMIT) {
+    const r = await json(next, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok || !r.data) return tracks.length ? tracks : undefined;
+    for (const item of r.data.items ?? []) {
+      const track = kind === "playlist" ? item?.track : item;
+      if (track?.type !== "track" || !/^[A-Za-z0-9]{22}$/.test(String(track.id)) || typeof track.name !== "string") continue;
+      tracks.push({
+        id: track.id,
+        title: track.name.slice(0, 300),
+        artists: (Array.isArray(track.artists) ? track.artists : [])
+          .map((a: { name?: unknown }) => (typeof a?.name === "string" ? a.name : ""))
+          .filter(Boolean)
+          .join(", ")
+          .slice(0, 300),
+        duration: Number.isFinite(track.duration_ms) ? Math.round(track.duration_ms / 1000) : 0,
+      });
+    }
+    next =
+      typeof r.data.next === "string" && r.data.next.startsWith("https://api.spotify.com/") ? r.data.next : null;
+  }
+  return tracks;
 }
 
 /** Without API keys: the tracks the public embed widget lists. */
