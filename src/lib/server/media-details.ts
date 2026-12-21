@@ -5,7 +5,7 @@ import { knownOembed } from "./oembed-providers";
 import { tiktokVideoPage } from "./tiktok-link";
 import { publicPlayerPage } from "./public-player-request";
 import { soundcloudTrackDuration } from "./soundcloud-page";
-import { youtubeLength } from "./youtube-music";
+import { youtubeInfo } from "./youtube-music";
 
 const cache = new Map<
   string,
@@ -18,6 +18,12 @@ const pending = new Map<string, Promise<MediaDetails | null>>();
  * the provider's official oEmbed endpoint only. Uses the same pinned public
  * fetcher as player discovery. Cached 10 minutes (1 minute for misses).
  */
+/** YouTube's 4:3 pictures (hqdefault, sddefault) as mqdefault, the 16:9 one without black bars. */
+export function unboxedThumbnail(url: string | null | undefined): string | null {
+  if (!url) return url ?? null;
+  return url.replace(/^(https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[A-Za-z0-9_-]{11}\/)(?:hq|sd|)default(\.jpg|\.webp)(?:\?.*)?$/, "$1mqdefault$2");
+}
+
 export async function mediaDetails(url: string): Promise<MediaDetails | null> {
   // A Spotify track: its widget names the artists (Spotify's oEmbed does not).
   // Playlists and albums likewise get their cover and owner from the widget.
@@ -67,9 +73,15 @@ export async function mediaDetails(url: string): Promise<MediaDetails | null> {
         details.duration = await soundcloudTrackDuration(url);
       // YouTube's oEmbed has no length either.
       const video = official.provider.name === "YouTube" ? youtubeVideoId(new URL(url)) : null;
-      if (details && !details.duration && video) details.duration = await youtubeLength(video);
+      // Its picture (hqdefault) is 4:3 with black bars: the song's square art
+      // or the clip's 16:9 frame instead, else mqdefault (16:9, no bars).
+      if (details && video) {
+        const info = await youtubeInfo(video);
+        if (!details.duration && info.seconds) details.duration = info.seconds;
+        details.thumbnail = info.cover || unboxedThumbnail(details.thumbnail);
+      }
       // A label's auto-made channel ("Artist - Topic") is the artist.
-      if (details?.author && video) details.author = details.author.replace(/s+-s+Topic$/, "");
+      if (details?.author && video) details.author = details.author.replace(/\s+-\s+Topic$/, "");
       return details;
     } catch {
       return null;

@@ -25,6 +25,8 @@ describe("GET /api/native/v1/rooms", () => {
       rooms: [room],
       signedIn: false,
       live: { [room.id]: 3 },
+      // A video room: no cover lookup.
+      covers: {},
     });
     expect(mocks.liveRooms).toHaveBeenCalledWith(50);
   });

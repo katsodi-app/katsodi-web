@@ -123,17 +123,52 @@ export async function musicSearch(query: string, kind: MusicHit["kind"] = "song"
   return hits;
 }
 
-const lengths = new Map<string, { until: number; seconds: number | null }>();
+export type YoutubeInfo = { seconds: number | null; cover: string };
+const infos = new Map<string, { until: number; info: YoutubeInfo }>();
+const COVER_HOST = /^https:\/\/(?:i\d?\.ytimg\.com|[a-z0-9.-]+\.(?:googleusercontent|ggpht)\.com)\//;
+
+/** The largest picture of a video-details answer, as offered (https on YouTube's hosts only). */
+export function largestThumbnail(list: unknown): string {
+  if (!Array.isArray(list)) return "";
+  let best = "", area = 0;
+  for (const item of list as { url?: unknown; width?: unknown; height?: unknown }[]) {
+    const url = typeof item?.url === "string" ? item.url : "";
+    const size = Number(item?.width) * Number(item?.height);
+    if (COVER_HOST.test(url) && url.length <= 2048 && Number.isFinite(size) && size > area) { best = url; area = size; }
+  }
+  return best;
+}
+
+/** A video's length in seconds from the Data API (YOUTUBE_API_KEY), when YouTube Music's answer had none. */
+async function dataApiLength(videoId: string): Promise<number | null> {
+  const key = process.env.YOUTUBE_API_KEY;
+  if (!key) return null;
+  const url = "https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=" + videoId + "&key=" + encodeURIComponent(key);
+  const response = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000) }).catch(() => null);
+  if (!response?.ok) return null;
+  const answer = (await response.json().catch(() => null)) as { items?: { contentDetails?: { duration?: unknown } }[] } | null;
+  return isoSeconds(answer?.items?.[0]?.contentDetails?.duration);
+}
+
+/** An ISO 8601 length ("PT3M21S") in seconds; null otherwise. */
+export function isoSeconds(value: unknown): number | null {
+  const m = typeof value === "string" ? value.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/) : null;
+  if (!m) return null;
+  const s = Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
+  return s > 0 && s <= 172800 ? s : null;
+}
 
 /**
- * A YouTube video's length in seconds (its oEmbed has none), from the small
- * video-details answer YouTube Music's player asks for; null when unknown.
- * Only the details are read, never a stream.
+ * A YouTube video's length in seconds (its oEmbed has none) and its best
+ * picture: a song's square album art, a clip's 16:9 frame without the black
+ * bars of hqdefault. From the small video-details answer YouTube Music's
+ * player asks for (only the details are read, never a stream); the length
+ * falls back to the Data API when a key is set.
  */
-export async function youtubeLength(videoId: string): Promise<number | null> {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-  const cached = lengths.get(videoId);
-  if (cached && cached.until > Date.now()) return cached.seconds;
+export async function youtubeInfo(videoId: string): Promise<YoutubeInfo> {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return { seconds: null, cover: "" };
+  const cached = infos.get(videoId);
+  if (cached && cached.until > Date.now()) return cached.info;
   const response = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
     method: "POST",
     redirect: "error",
@@ -145,11 +180,24 @@ export async function youtubeLength(videoId: string): Promise<number | null> {
       videoId,
     }),
   }).catch(() => null);
-  if (!response?.ok) return null;
-  const answer = (await response.json().catch(() => null)) as { videoDetails?: { lengthSeconds?: unknown; isLive?: unknown } } | null;
-  const value = Number(answer?.videoDetails?.lengthSeconds);
-  const seconds = answer?.videoDetails?.isLive !== true && Number.isFinite(value) && value > 0 && value <= 172800 ? value : null;
-  if (lengths.size > 5000) lengths.clear();
-  lengths.set(videoId, { until: Date.now() + 24 * 3600 * 1000, seconds });
-  return seconds;
+  const answer = response?.ok
+    ? ((await response.json().catch(() => null)) as {
+        videoDetails?: { lengthSeconds?: unknown; isLive?: unknown; thumbnail?: { thumbnails?: unknown } };
+      } | null)
+    : null;
+  const details = answer?.videoDetails;
+  const value = Number(details?.lengthSeconds);
+  const live = details?.isLive === true;
+  let seconds = !live && Number.isFinite(value) && value > 0 && value <= 172800 ? value : null;
+  if (seconds === null && !live) seconds = await dataApiLength(videoId);
+  const info = { seconds, cover: largestThumbnail(details?.thumbnail?.thumbnails) };
+  if (infos.size > 5000) infos.clear();
+  // A failed answer is asked again sooner.
+  infos.set(videoId, { until: Date.now() + (details ? 24 * 3600 * 1000 : 10 * 60 * 1000), info });
+  return info;
+}
+
+/** A YouTube video's length in seconds; null when unknown. */
+export async function youtubeLength(videoId: string): Promise<number | null> {
+  return (await youtubeInfo(videoId)).seconds;
 }

@@ -73,7 +73,11 @@ const SCRIPT = String.raw`
   const isLive = () => !!(adapter && adapter.live && adapter.live());
   const ownRate = () => !!(adapter && adapter.rate && !(adapter.noRate && adapter.noRate()));
   const canRate = () => !!adapter && !isLive() && (ownRate() || frameSpeeds().length > 0);
-  const emit = (type) => { events.push(type); if (events.length > 20) events.shift(); };
+  // One "ended" a track, whoever notices first (the provider, or the watch below).
+  const emit = (type) => {
+    if (type === "ended") { if (endedHere) return; endedHere = true; }
+    events.push(type); if (events.length > 20) events.shift();
+  };
   const loaded = {};
   function script(src, test) {
     if (test()) return Promise.resolve();
@@ -621,20 +625,27 @@ const SCRIPT = String.raw`
     // "playing"): standing still in the last second and a half for 2.5 s
     // counts as the end, once a track, so the next one can start.
     if (mine !== generation) return;
-    const atEnd = playing && !moving && duration > 5 && position >= duration - 1.5;
-    if (!atEnd) stillAtEnd = 0;
-    else if (!stillAtEnd) stillAtEnd = performance.now();
-    else if (!endedHere && performance.now() - stillAtEnd > 2500) { endedHere = true; playing = false; emit("ended"); }
+    const now = performance.now();
+    if (playing && moving) playedAt = now;
+    const atEnd = duration > 5 && position >= duration - 1.5;
+    // Still "playing" but not moving at the end, or paused at the very end
+    // right after playing up to it (SoundCloud's widget at times says only
+    // "pause"): the end, once a track.
+    const stuck = atEnd && playing && !moving;
+    const stopped = atEnd && !playing && position >= duration - 1 && playedAt > 0 && now - playedAt < 4000;
+    if (!stuck && !stopped) stillAtEnd = 0;
+    else if (!stillAtEnd) stillAtEnd = now;
+    else if (now - stillAtEnd > (stuck ? 2500 : 1200)) { playing = false; emit("ended"); }
     if (position < duration - 3) endedHere = false;
   }, 250);
-  let stillAtEnd = 0, endedHere = false;
+  let stillAtEnd = 0, endedHere = false, playedAt = 0;
   // keep: the next source is of the same kind and reuses this player.
   function unload(keep) {
     generation += 1;
     reuse = keep && adapter && adapter.reusable ? adapter : null;
     if (adapter && !reuse) { try { adapter.destroy(); } catch {} }
     if (!reuse) stage.replaceChildren();
-    adapter = null; ready = false; playing = false; stillAtEnd = 0; endedHere = false; error = ""; duration = 0; position = 0; sampledAt = 0; moving = false; events = []; meta = null; press = false;
+    adapter = null; ready = false; playing = false; stillAtEnd = 0; endedHere = false; playedAt = 0; error = ""; duration = 0; position = 0; sampledAt = 0; moving = false; events = []; meta = null; press = false;
     speeds.clear();
   }
   window.katsodi = Object.freeze({

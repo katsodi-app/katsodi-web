@@ -90,7 +90,8 @@ async function youtubeMusic(query: string): Promise<TrackHit[]> {
     url: h.url,
     title: h.title,
     artist: h.artists.join(", "),
-    cover: h.cover,
+    // The song's square art at a size that fills a cover (the shelf gives 120 px).
+    cover: h.cover.replace(/=w\d+-h\d+(-[a-z0-9-]+)?$/, "=w544-h544$1"),
     duration: h.duration,
   }));
 }
