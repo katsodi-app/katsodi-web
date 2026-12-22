@@ -43,6 +43,8 @@ test.beforeAll(async ({ request }) => {
             contents: [
               "updateRoomSource",
               "updateRoomSite",
+              "setRoomMembersQueue",
+              "setRoomMusicMode",
               "pingRoomOccupancy",
               "setRoomPresence",
               "setDemoAnnotations",

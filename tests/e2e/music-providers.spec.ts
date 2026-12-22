@@ -20,6 +20,7 @@ test("closing Spotify before ready sends no playback commands, even after late r
   );
   await page.goto("/music");
   const dock = page.locator(".music-dock");
+  await page.getByRole("button", { name: /^Топ-150 Spotify\s*150$/ }).click();
   await page
     .locator(".discovery-track-list > li")
     .first()
@@ -88,7 +89,7 @@ test("Spotify controls and destructive YouTube switching remain usable across ta
       (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
     );
   const dock = page.locator(".music-dock");
-  await page.getByRole("button", { name: /^Spotify\s*150$/ }).click();
+  await page.getByRole("button", { name: /^Топ-150 Spotify\s*150$/ }).click();
   expect(
     await rows
       .first()
