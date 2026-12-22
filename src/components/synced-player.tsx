@@ -170,6 +170,7 @@ export function SyncedPlayer({
   const lead = useRef(0);
   const measureLead = useRef(false);
   const lastFix = useRef(-Infinity);
+  const near = useRef(false);
   // Catch-up seeks in a row that left the player out of reach.
   const misses = useRef(0);
   const lastRevert = useRef(-Infinity);
@@ -260,6 +261,7 @@ export function SyncedPlayer({
     if (needsSeek) {
       const ahead = state.state === "playing" ? lead.current : 0;
       measureLead.current = state.state === "playing";
+      near.current = false;
       lastFix.current = performance.now();
       target.seek(expected + ahead);
     }
@@ -431,6 +433,10 @@ export function SyncedPlayer({
         return;
       }
       const drift = expected - position;
+      // A jump from out of reach is a catch-up seek landing, or the player
+      // correcting itself: not a member's seek.
+      const wasNear = near.current;
+      near.current = !drifted(position, expected);
       if (measureLead.current) {
         // The first sample after a seek: what it missed by, and whether it helped.
         measureLead.current = false;
@@ -440,7 +446,7 @@ export function SyncedPlayer({
       if (drifted(position, expected)) {
         // A member who moved the player away comes back at once; otherwise
         // seeks wait, longer after each one that did not help.
-        const memberSeek = !canControl && jumped;
+        const memberSeek = !canControl && jumped && wasNear;
         if (!memberSeek && at - lastFix.current < fixGap(misses.current))
           return;
         lastFix.current = at;

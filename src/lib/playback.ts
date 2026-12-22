@@ -29,9 +29,10 @@ export type PlaybackState = z.infer<typeof playbackSchema>;
  * Further than DRIFT_TOLERANCE from it while the room plays, a seek (aimed
  * ahead by the lead the last seek missed by while the player buffered);
  * between NUDGE_TOLERANCE and that, a speed of up to 10 % more or less where
- * the player has one.
+ * the player has one. Watching comes first: a seek shows the player's menu
+ * and buffers, a few seconds' lag nobody notices.
  */
-export const DRIFT_TOLERANCE = 3;
+export const DRIFT_TOLERANCE = 4;
 /** While the room is paused everyone stops on nearly the same frame. */
 export const PAUSED_TOLERANCE = 1;
 export const NUDGE_TOLERANCE = 1;
@@ -41,8 +42,8 @@ export const SETTLED_TOLERANCE = 0.3;
  * Catch-up seeks at most this often; each one in a row that did not bring
  * the player within reach doubles the wait, up to MAX_FIX_GAP_MS.
  */
-export const FIX_GAP_MS = 8000;
-export const MAX_FIX_GAP_MS = 60000;
+export const FIX_GAP_MS = 30000;
+export const MAX_FIX_GAP_MS = 120000;
 /** A member's own play or pause is undone at most this often. */
 export const REVERT_GAP_MS = 1000;
 /** A player seen in the state it was asked for this long after the ask has reached it. */
@@ -56,7 +57,7 @@ export const MAX_LEAD = 2;
 export function fixGap(misses: number) {
   return Math.min(
     MAX_FIX_GAP_MS,
-    FIX_GAP_MS * 2 ** Math.min(3, Math.max(0, misses)),
+    FIX_GAP_MS * 2 ** Math.min(2, Math.max(0, misses)),
   );
 }
 

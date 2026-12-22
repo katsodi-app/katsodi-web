@@ -42,27 +42,27 @@ describe("timeline math", () => {
     expect(expectedPosition(state("paused", 10), 2500)).toBe(10);
     expect(expectedPosition(state("playing", 10), -50)).toBe(10);
   });
-  it("leaves a gap of up to 3 seconds alone while playing, 1 second while paused", () => {
-    expect(drifted(10, 12.9)).toBe(false);
-    expect(drifted(10, 13.1)).toBe(true);
+  it("leaves a gap of up to 4 seconds alone while playing, 1 second while paused", () => {
+    expect(drifted(10, 13.9)).toBe(false);
+    expect(drifted(10, 14.1)).toBe(true);
     expect(drifted(12, 9.5)).toBe(false);
-    expect(drifted(12, 8)).toBe(true);
+    expect(drifted(12, 7.5)).toBe(true);
     expect(drifted(10, 10.9, true)).toBe(false);
     expect(drifted(10, 11.2, true)).toBe(true);
   });
-  it("closes a gap of 1 to 3 seconds with speed where the player has one", () => {
+  it("closes a gap of 1 to 4 seconds with speed where the player has one", () => {
     expect(catchUpRate(2, 1)).toBe(1.1); // behind: faster
     expect(catchUpRate(-1.4, 1)).toBe(0.93); // ahead: slower
     expect(catchUpRate(0.6, 1.1)).toBe(1.1); // still closing
     expect(catchUpRate(0.2, 1.1)).toBe(1); // on time
-    expect(catchUpRate(4, 1.1)).toBe(1); // a seek instead
+    expect(catchUpRate(5, 1.1)).toBe(1); // a seek instead
   });
   it("waits longer between catch-up seeks that do not help", () => {
-    expect(fixGap(0)).toBe(8000);
-    expect(fixGap(1)).toBe(16000);
-    expect(fixGap(2)).toBe(32000);
-    expect(fixGap(3)).toBe(60000);
-    expect(fixGap(9)).toBe(60000);
+    expect(fixGap(0)).toBe(30000);
+    expect(fixGap(1)).toBe(60000);
+    expect(fixGap(2)).toBe(120000);
+    expect(fixGap(3)).toBe(120000);
+    expect(fixGap(9)).toBe(120000);
   });
   it("publishes a host's jump only when it leaves where the room is", () => {
     const playing = state("playing", 100);

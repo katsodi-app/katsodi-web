@@ -80,3 +80,14 @@ In the apps' rooms only YouTube worked reliably. The players themselves were fin
 - Twitch does not begin to load in a hidden window. Protected videos waited up to 22 s for PlayReady.
 
 The rules are now the same for every player (`PlayerController.cpp`, `Timeline.kt`): a player that is starting is left alone, and once it plays, one seek takes it to the room's time; buffering is not interrupted (for at most 15 s); a small gap is closed by a speed of ±5–10 %, or where there is none by a seek from 0.5 s on; a live stream has no timeline. A provider's temporary refusal is tried again by itself after 3 and 10 s. The player page truthfully reports `rate` and `live`; it comes from the website, so that part reaches people only once the website is published. Players without an API are still not driven on Android, which has no frame script. To check: [[docs/en/Features/Player Test Launcher]].
+
+## Watching in peace (2026-12-22)
+
+Comfort comes before precision: a seek shows the player's menu and buffers, while a couple of seconds' lag goes unnoticed. So on the website (`src/lib/playback.ts`, `src/components/synced-player.tsx`):
+- while the room plays, a seek only for a gap over 4 s;
+- at least 30 s between catch-up seeks, 60 and 120 s after ones that did not help;
+- a smaller gap is closed by a speed of ±5–10 %, or stays where there is none;
+- a member's own seek is undone at once, but only when the player was near the room before it;
+- a pause still stops everyone on nearly the same frame (1 s), and the host's seek applies at once.
+
+The apps get the same rules with their next versions. Related: [[docs/en/Features/Streaming Services]].
