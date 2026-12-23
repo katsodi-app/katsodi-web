@@ -9,7 +9,7 @@ export const terms: LegalDoc = {
   summary:
     "The rules for using Katsodi: your account, rooms, chat and voice, what you share, and what we can and cannot promise.",
   version: termsVersion,
-  updated: "2026-11-11",
+  updated: "2026-12-23",
   sections: [
     {
       id: "introduction",
@@ -247,8 +247,8 @@ export const terms: LegalDoc = {
           Content in rooms comes from users, not from us. We do not review it
           before it appears. We may remove content or restrict access when it
           breaks these Terms or the law, or when a rights holder or authority
-          asks us to with a valid request. In-product reporting is not available
-          yet; until it is, report problems as described on the{" "}
+          asks us to with a valid request. You can report a message, a person or
+          a room inside Katsodi, or write to us as described on the{" "}
           <Link href="/contact">Contact page</Link>.
         </p>
       ),

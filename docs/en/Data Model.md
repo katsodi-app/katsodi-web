@@ -26,6 +26,8 @@ Migrations implement profiles, fandoms, user_fandoms, rooms, room_members, room_
 
 The media migration adds room_messages.kind, sticker_id, image_path/image_width/image_height/image_bytes and CHECK constraints for type consistency. Images are stored separately in the private chat-images Storage bucket. Unique image_path prevents publishing the same object twice. The agent has not applied this migration in the cloud — [[docs/en/Features/Chat Media]].
 
+Migrations 3700–4000 (code ready, not applied in the cloud): room_reactions, room_ready, room_countdowns; reports, account_suspensions, moderation_log; profiles.is_guest, rooms.guests_allowed; room_events, event_attendees, notifications, push_subscriptions. All tables are closed by RLS, access goes through functions.
+
 ## Related notes
 
 - [[docs/en/Architecture]]

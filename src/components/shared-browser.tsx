@@ -13,6 +13,7 @@ import { inspectSource } from "@/lib/providers";
 import { ActionStatus } from "./account-forms";
 import { ExternalMedia } from "./external-media";
 import { useWorkspace } from "./workspace-provider";
+import { PictureOverlay } from "./room-moments";
 
 /** The parts of the Hyperbeam client this component uses. */
 type HyperbeamClient = {
@@ -240,7 +241,10 @@ export function SharedBrowser({
             )}
           </div>
           <ExternalMedia provider="Hyperbeam">
-            <div className="browser-frame" ref={setFrame} />
+            <div className="moment-picture">
+              <div className="browser-frame" ref={setFrame} />
+              <PictureOverlay />
+            </div>
           </ExternalMedia>
         </div>
       </div>

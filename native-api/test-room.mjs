@@ -75,6 +75,22 @@ let playback = null; // { state, position, at, updated_at, source_url }
 // is everyone's friend. id → { id, from, to, ends, answered }
 const invitations = new Map();
 
+// Reactions, readiness and the 3-2-1 (migration 3700), and a reminder of a
+// planned evening (4000): GET /test/event opens one for everybody here.
+let reactions = [], ready = new Set(), readyFor = "", countdown = null, event = null;
+const EVENT = "30000000-0000-4000-8000-000000000001";
+const LEAD = 4500;
+function moments() {
+  const now = Date.now();
+  reactions = reactions.filter((r) => now - r.at < 12000);
+  if (readyFor !== room.url) { ready = new Set(); readyFor = room.url; }
+  return {
+    now: new Date(now).toISOString(), ready: [...ready],
+    countdown: countdown && { id: countdown.id, starts_at: new Date(countdown.starts).toISOString(), started_by: countdown.by },
+    reactions: reactions.map(({ id, user_id, reaction }) => ({ id, user_id, reaction })),
+  };
+}
+
 // As get_room_playback: a playing position moves on to the moment of the answer.
 const playbackNow = () =>
   playback && playback.source_url === room.url
@@ -93,7 +109,7 @@ function snapshot(me) {
     room, joined: !!me, userId: me || null,
     members: people.map(({ id }) => ({ user_id: id, role: id === OWNER ? "owner" : "member", status: "active" })),
     profiles: people.map(({ id, name }) => ({ id, username: name.replace(/[^a-z0-9_]/g, "_"), display_name: name })),
-    messages: [], queue: [], bots: [], invites: [], playback: playbackNow(),
+    messages: [], queue: [], bots: [], invites: [], playback: playbackNow(), moments: moments(), blocked: [],
   };
 }
 
@@ -125,7 +141,12 @@ async function answer(request, url) {
     return [200, { url: room.url }];
   }
   if (path === "/test/state") return [200, { room: room.url, now: Date.now(), playback: playbackNow(), people: [...users.values()],
+                                             ready: moments().ready.map((id) => users.get(id)), countdown,
                                              securePort: secure ? port + 1 : null }];
+  if (path === "/test/event") {
+    event = { id: randomUUID(), at: Date.now() };
+    return [200, { event: EVENT }];
+  }
   if (!path.startsWith("/api/native/v1/")) return refuse(404, "not_found");
   const route = path.slice("/api/native/v1/".length).replace(/\/$/, "");
   if (route === "meta")
@@ -185,6 +206,44 @@ async function answer(request, url) {
     console.log(`${users.get(me)} ${given.accept ? "accepts" : "declines"} the invitation`);
     return [200, { roomId: given.accept ? ROOM : null }];
   }
+  if (route === `rooms/${ROOM}/moments` && me) return [200, moments()];
+  if (route === `rooms/${ROOM}/reactions` && request.method === "POST" && me) {
+    const given = await body(request);
+    reactions.push({ id: randomUUID(), user_id: me, reaction: String(given.reaction).slice(0, 10), at: Date.now() });
+    return [200, {}];
+  }
+  if (route === `rooms/${ROOM}/ready` && request.method === "POST" && me) {
+    const given = await body(request);
+    if (given.source !== room.url) return refuse(409, "conflict");
+    moments();
+    if (given.ready) ready.add(me); else ready.delete(me);
+    console.log(`${users.get(me)} is ${given.ready ? "" : "not "}ready`);
+    return [200, {}];
+  }
+  if (route === `rooms/${ROOM}/countdown` && request.method === "POST" && me) {
+    const given = await body(request);
+    if (given.action === "finish") {
+      // Whoever asks first starts the shared timeline; the others find it started.
+      if (!countdown || countdown.id !== given.countdown || Date.now() < countdown.starts - 50) return [200, { started: false }];
+      countdown = null;
+      playback = { state: "playing", position: playbackNow()?.position ?? 0, at: Date.now(), updated_at: new Date().toISOString(), source_url: room.url };
+      console.log(`${playback.updated_at} ${users.get(me)} finishes the countdown`);
+      return [200, { started: true }];
+    }
+    if (me !== OWNER) return refuse(403, "access_denied");
+    countdown = given.action === "start" ? { id: randomUUID(), starts: Date.now() + LEAD, by: me } : null;
+    return [200, {}];
+  }
+  if (route === "reports" && request.method === "POST" && me) {
+    const given = await body(request);
+    console.log(`${users.get(me)} reports a ${given.type}: ${given.reason}`);
+    return [201, {}];
+  }
+  if (route === "me/notifications")
+    return [200, { serverTime: new Date().toISOString(), unread: event ? 1 : 0, notifications: event ? [{
+      id: event.id, kind: "event_open", eventId: EVENT, title: "Movie night", startsAt: new Date(event.at).toISOString(),
+      createdAt: new Date(event.at).toISOString(), read: false }] : [] }];
+  if (route === `events/${EVENT}/room` && me) return [200, { roomId: ROOM }];
   if (/^rooms\/[^/]+\/(join|presence|occupancy)$/.test(route)) return [200, {}];
   return refuse(404, "not_found");
 }

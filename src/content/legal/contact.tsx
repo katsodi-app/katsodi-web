@@ -8,7 +8,7 @@ export const contact: LegalDoc = {
   summary:
     "Where to get help with Katsodi, and how to send technical, privacy, safety and copyright requests.",
   version: "0.1",
-  updated: "2026-11-11",
+  updated: "2026-12-23",
   informational: true,
   sections: [
     {
@@ -96,10 +96,10 @@ export const contact: LegalDoc = {
       body: (
         <p>
           In a room, you can block a person, leave, or ask the room owner or a
-          moderator to remove a message or member. For anything serious, email
-          support with the room address, the username, the time and a
-          screenshot. A report button inside Katsodi is not available yet. See
-          the <Link href="/guidelines#reporting">Community Guidelines</Link>.
+          moderator to remove a message or member. “Report” next to a message,
+          in a room and on a profile sends it to the administrator. If you
+          cannot use it, email support with the room address, the username, the
+          time and a screenshot. See the <Link href="/guidelines#reporting">Community Guidelines</Link>.
         </p>
       ),
     },

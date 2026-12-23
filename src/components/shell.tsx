@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   AudioLines,
   Bookmark,
+  CalendarDays,
   Compass,
   Home,
   Plus,
@@ -24,6 +25,7 @@ import { LanguagePicker } from "./language-picker";
 import { UserAvatar } from "./user-avatar";
 import { SiteFooter } from "./site-footer";
 import { DocumentTitle } from "./document-title";
+import { NoticeBell } from "./notices";
 import { ConsentBanner } from "./consent-banner";
 import { OverviewLayout } from "./overview-chrome";
 
@@ -117,6 +119,7 @@ export function Shell({
     { href: "/fandoms", label: t.fandoms, icon: Sparkles },
     { href: "/music", label: t.topMusic, icon: ListMusic },
     { href: "/saved", label: t.saved, icon: Bookmark },
+    { href: "/events", label: t.events.nav, icon: CalendarDays },
     { href: "/friends", label: t.design.connections, icon: Users },
   ];
 
@@ -292,6 +295,7 @@ export function Shell({
           <span className="breadcrumb">{t.explore}</span>
 
           <div className="top-actions">
+            {backendConfigured && <NoticeBell />}
             <Link
               href="/account"
               className="account-access"

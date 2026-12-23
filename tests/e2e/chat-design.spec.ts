@@ -5,6 +5,7 @@ import { detectMedia } from "../../src/lib/media-support";
 import type { RoomSnapshot } from "../../src/lib/server/network-data";
 import type { PlayerResolution } from "../../src/lib/player";
 import { chooseLanguage } from "./language";
+import { actionNames } from "./action-stubs";
 const roomId = "20000000-0000-4000-8000-000000000001";
 // Matches the room snapshot endpoint with or without the ?after= delta cursor.
 const roomApi = new RegExp(`/api/rooms/${roomId}(?:\\?.*)?$`);
@@ -29,6 +30,12 @@ let mediaFixture: unknown = null;
 let siteActions: string[] = [];
 // Demo actions the fake server handled, and the embedding verdict for it.
 let demoActions: string[] = [];
+// Reactions, readiness and countdown calls (migration 3700).
+let momentActions: string[] = [];
+// Reports and the blocks sent with them (migration 3800).
+let reportActions: Record<string, string>[] = [];
+// Entering as a guest and the hosts' switch for it (migration 3900).
+let guestActions: Record<string, string>[] = [];
 // Occupancy pings (Task 3.1) the room sent during this test.
 let occupancyPings = 0;
 // One room at a time (migration 3100): "true" on open, "false" on close.
@@ -41,6 +48,9 @@ test.beforeEach(() => {
   demoActions = [];
   demoEmbedding = "allowed";
   occupancyPings = 0;
+  momentActions = [];
+  reportActions = [];
+  guestActions = [];
   presenceMarks = [];
   playbackPosts = [];
   mediaFixture = null;
@@ -152,59 +162,24 @@ test.beforeAll(async ({ request }) => {
           }));
           builder.onResolve(
             {
-              filter:
-                /^@\/lib\/server\/(auth|room|browser|friend|progression)-actions$/,
+              filter: /^@\/lib\/server\/[a-z-]+-actions$/,
             },
-            (args) => ({ path: args.path, namespace: "test-actions" }),
+            (args) =>
+              args.path.endsWith("/media-actions")
+                ? undefined
+                : { path: args.path, namespace: "test-actions" },
           );
-          builder.onLoad({ filter: /.*/, namespace: "test-actions" }, () => ({
-            contents: [
-              "updateRoomSource",
-              "updateRoomSite",
-              "pingRoomOccupancy",
-              "setRoomPresence",
-              "setDemoAnnotations",
-              "requestDemo",
-              "decideDemo",
-              "pauseDemo",
-              "stopDemo",
-              "beatDemo",
-              "createNetworkRoom",
-              "joinNetworkRoom",
-              "sendMessage",
-              "sendSticker",
-              "createInvite",
-              "redeemInvite",
-              "moderateRoom",
-              "deleteMessage",
-              "revokeInvite",
-              "updatePlayback",
-              "addToQueue",
-              "removeFromQueue",
-              "playFromQueue",
-              "importToQueue",
-              "mixQueue",
-              "setRoomMusicMode",
-              "setRoomMembersQueue",
-              "startSharedBrowser",
-              "endSharedBrowser",
-              "claimSharedBrowserControl",
-              "reportSharedBrowserUrl",
-              "pingRoomPresence",
-              "signIn",
-              "signUp",
-              "recoverPassword",
-              "resetPassword",
-              "saveProfile",
-              "signOut",
-              "resendConfirmation",
-            ]
-              .map(
-                (name) =>
-                  `export async function ${name}(prev, form) { form.set('_action','${name}'); const r=await fetch('/test-chat-action',{method:'POST',body:form}); return r.json(); }`,
-              )
-              .join("\n"),
-          }));
+          builder.onLoad(
+            { filter: /.*/, namespace: "test-actions" },
+            (args) => ({
+              contents: actionNames(args.path)
+                .map(
+                  (name) =>
+                    `export async function ${name}(prev, form) { form.set('_action','${name}'); const r=await fetch('/test-chat-action',{method:'POST',body:form}); return r.json(); }`,
+                )
+                .join("\n"),
+            }),
+          );
           // The "add to room" preview: the shared registry answers in the test.
           builder.onResolve(
             { filter: /^@\/lib\/server\/media-actions$/ },
@@ -283,6 +258,7 @@ async function openFixture(
   );
   // Like get_room_playback, a playing room's position is as of the request.
   await page.route(roomApi, (route) => {
+    if (snapshot.moments) snapshot.moments.now = new Date().toISOString();
     const playback = snapshot.playback;
     return route.fulfill({
       json:
@@ -340,6 +316,13 @@ async function openFixture(
       contentType: "text/html",
       body: "<!doctype html><title>Example</title><h1>Example site</h1>",
     }),
+  );
+  await page.route(`**/api/rooms/${roomId}/moments`, (route) =>
+    route.fulfill(
+      snapshot.moments
+        ? { json: { ...snapshot.moments, now: new Date().toISOString() } }
+        : { status: 404, json: { error: "unavailable" } },
+    ),
   );
   // Stand-in for the official IFrame Player API: same methods and state codes,
   // plus test helpers. __ytBlocked makes playVideo() fail until a page click,
@@ -468,6 +451,21 @@ async function openFixture(
       snapshot.room.members_queue = form.get("open") === "true";
       return route.fulfill({ json: { status: "success", code: "saved" } });
     }
+    if (action === "enterAsGuest" || action === "setRoomGuests") {
+      guestActions.push(Object.fromEntries(form) as Record<string, string>);
+      if (action === "enterAsGuest")
+        return route.fulfill({
+          json: { status: "error", code: "guestsFull" },
+        });
+      snapshot.room.guests_allowed = form.get("open") === "true";
+      return route.fulfill({ json: { status: "success", code: "saved" } });
+    }
+    if (action === "reportContent" || action === "changeFriendship") {
+      reportActions.push(Object.fromEntries(form) as Record<string, string>);
+      if (action === "changeFriendship")
+        snapshot.blocked?.push(String(form.get("user")));
+      return route.fulfill({ json: { status: "success", code: "saved" } });
+    }
     if (action === "updatePlayback") {
       snapshot.playback = {
         state: form.get("state") === "playing" ? "playing" : "paused",
@@ -479,6 +477,50 @@ async function openFixture(
       return route.fulfill({
         json: { status: "success", code: "saved", playback: snapshot.playback },
       });
+    }
+    if (snapshot.moments) {
+      const moments = snapshot.moments;
+      const saved = { json: { status: "success", code: "saved" } };
+      if (action === "sendReaction") {
+        momentActions.push("react:" + form.get("reaction"));
+        moments.reactions.push({
+          id: crypto.randomUUID(),
+          user_id: mine,
+          reaction: form.get("reaction") as "heart",
+        });
+        return route.fulfill(saved);
+      }
+      if (action === "setRoomReady") {
+        momentActions.push(`ready:${form.get("ready")}:${form.get("source")}`);
+        moments.ready = moments.ready.filter((id) => id !== mine);
+        if (form.get("ready") === "1") moments.ready.push(mine);
+        return route.fulfill(saved);
+      }
+      if (action === "startCountdown") {
+        momentActions.push("start");
+        moments.countdown = {
+          id: "60000000-0000-4000-8000-000000000001",
+          starts_at: new Date(Date.now() + 4500).toISOString(),
+          started_by: mine,
+        };
+        return route.fulfill(saved);
+      }
+      if (action === "cancelCountdown") {
+        momentActions.push("cancel");
+        moments.countdown = null;
+        return route.fulfill(saved);
+      }
+      if (action === "finishCountdown") {
+        momentActions.push("finish");
+        moments.countdown = null;
+        snapshot.playback = {
+          state: "playing",
+          position: 0,
+          updated_at: new Date().toISOString(),
+          source_url: snapshot.room.url,
+        };
+        return route.fulfill(saved);
+      }
     }
     if (action === "pingRoomOccupancy") {
       occupancyPings++;
@@ -4288,4 +4330,273 @@ test("with the queue closed a member listens; the queued tracks stay", async ({
   await expect(page.locator(".queue-row")).toHaveCount(1);
   // No switch for members.
   await expect(page.getByRole("switch", { name: /Участники/ })).toHaveCount(0);
+});
+
+test("a message is reported with a reason, its author blocked and folded", async ({
+  page,
+}, info) => {
+  const snapshot = seed();
+  snapshot.blocked = [];
+  await openFixture(page, true, snapshot);
+  const theirs = page.locator(".chat-message:not(.message-own)").first();
+  // One's own messages cannot be reported.
+  await expect(
+    page
+      .locator(".message-own")
+      .getByRole("button", { name: "Пожаловаться на сообщение" }),
+  ).toHaveCount(0);
+  await theirs.hover();
+  await theirs
+    .getByRole("button", { name: "Пожаловаться на сообщение" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Пожаловаться на сообщение",
+  });
+  await expect(dialog).toContainText("Саша: Ну что, все устроились");
+  // Without a reason nothing is sent.
+  await dialog.getByRole("button", { name: "Отправить жалобу" }).click();
+  expect(reportActions).toEqual([]);
+  await dialog.getByLabel("Оскорбления или травля").check();
+  await dialog.getByLabel("Подробнее (по желанию)").fill("грубит");
+  await dialog.getByLabel(/Ещё и заблокировать/).check();
+  await page.screenshot({ path: `.local/report-${info.project.name}.png` });
+  await dialog.getByRole("button", { name: "Отправить жалобу" }).click();
+  await expect(dialog.getByRole("status")).toContainText("жалоба отправлена");
+  expect(reportActions).toMatchObject([
+    {
+      _action: "reportContent",
+      type: "message",
+      target: snapshot.messages[0].id,
+      reason: "abuse",
+      note: "грубит",
+    },
+    { _action: "changeFriendship", operation: "block", user: friend },
+  ]);
+  await dialog.locator(".report-sent button").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(theirs).toContainText("Сообщение от заблокированного");
+  await expect(theirs).not.toContainText("устроились");
+  await theirs.getByRole("button", { name: "Показать", exact: true }).click();
+  await expect(theirs).toContainText("устроились");
+});
+
+test("nothing to report with before the moderation migration", async ({
+  page,
+}) => {
+  await openFixture(page);
+  await expect(page.locator(".chat-message").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Пожаловаться/ })).toHaveCount(
+    0,
+  );
+});
+
+test("a guest watches and chats; what needs an account is not offered", async ({
+  page,
+}, info) => {
+  const snapshot = seed();
+  snapshot.profiles[0].is_guest = true;
+  snapshot.queue = [];
+  snapshot.demo = null;
+  snapshot.site = null;
+  snapshot.blocked = [];
+  await openFixture(page, false, snapshot, undefined, true);
+  await expect(page.getByText("Ты здесь как гость.")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Создать аккаунт" }),
+  ).toHaveAttribute("href", "/signup");
+  await expect(page.locator(".message-own .role-guest")).toHaveText("Гость");
+  await expect(page.locator(".room-voice-strip")).toHaveCount(0);
+  const tabs = page.locator(".stage-switch button");
+  await expect(tabs).toHaveText(["Плеер", "Браузер"]);
+  await expect(page.getByText("Гости не добавляют видео")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Стикеры" })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Прикрепить картинку" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".chat-media-hint")).toHaveCount(0);
+  await page.screenshot({ path: `.local/guest-${info.project.name}.png` });
+});
+
+test("a visitor enters a public room with a nickname and the rules accepted", async ({
+  page,
+}, info) => {
+  const snapshot = seed();
+  Object.assign(snapshot, {
+    userId: null,
+    joined: false,
+    members: [],
+    messages: [],
+    profiles: [],
+  });
+  snapshot.room.visibility = "public";
+  await page.addInitScript(() => Reflect.set(window, "__guestEntry", true));
+  await openFixture(page, false, snapshot);
+  const entry = page.locator(".guest-entry");
+  await entry.getByLabel("Как тебя называть").fill("Лёша");
+  await entry.getByRole("button", { name: "Войти гостем" }).click();
+  // The rules are not accepted yet.
+  expect(guestActions).toEqual([]);
+  await entry.getByRole("checkbox").check();
+  await page.screenshot({
+    path: `.local/guest-entry-${info.project.name}.png`,
+  });
+  await entry.getByRole("button", { name: "Войти гостем" }).click();
+  await expect(entry.getByRole("alert")).toContainText("уже 30 гостей");
+  expect(guestActions).toMatchObject([
+    { name: "Лёша", terms: "accepted", room: roomId },
+  ]);
+});
+
+test("a host turns guests on and off", async ({ page }) => {
+  const snapshot = seed();
+  snapshot.members[0].role = "moderator";
+  snapshot.room.guests_allowed = null;
+  await openFixture(page, true, snapshot);
+  await page.getByRole("tab", { name: /Люди|Участники/ }).click();
+  const setting = page.getByRole("switch", { name: /Гости без аккаунта/ });
+  // A private room admits guests until a host decides.
+  await expect(setting).toBeChecked();
+  await setting.click();
+  await expect(setting).not.toBeChecked();
+  expect(guestActions).toMatchObject([{ open: "false", room: roomId }]);
+});
+
+const withMoments = (host: boolean): RoomSnapshot => {
+  const snapshot = seed();
+  snapshot.playback = null;
+  snapshot.members[0].role = host ? "moderator" : "member";
+  snapshot.moments = {
+    now: new Date().toISOString(),
+    ready: [],
+    countdown: null,
+    reactions: [],
+  };
+  return snapshot;
+};
+
+test("reactions: one's own flies at once, others' with their name; none without the migration", async ({
+  page,
+}, info) => {
+  const snapshot = withMoments(false);
+  await openFixture(page, true, snapshot);
+  const overlay = page.locator(".room-player-frame .moment-overlay");
+  await page.getByRole("button", { name: "Огонь", exact: true }).click();
+  await expect(overlay.locator(".moment-reaction")).toHaveCount(1);
+  await expect.poll(() => momentActions.includes("react:fire")).toBe(true);
+  await expect(overlay.locator(".moment-reaction")).toHaveCount(0);
+  snapshot.moments!.reactions = [
+    {
+      id: "50000000-0000-4000-8000-000000000001",
+      user_id: friend,
+      reaction: "laugh",
+    },
+  ];
+  // Without Realtime the next room poll brings it; it flies only once.
+  await expect(overlay.getByText("Саша")).toBeVisible();
+  await page.screenshot({ path: `.local/moments-${info.project.name}.png` });
+  await expect(overlay.getByText("Саша")).toHaveCount(0);
+  await page.waitForTimeout(4000);
+  await expect(overlay.getByText("Саша")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  // Members see who is ready but do not start the room.
+  await expect(page.getByRole("button", { name: /Старт 3-2-1/ })).toHaveCount(
+    0,
+  );
+  delete snapshot.moments;
+  await openFixture(page, true, snapshot);
+  await expect(page.locator(".moment-bar")).toHaveCount(0);
+});
+
+test("on a phone the chat keeps over a third of the screen and nothing new lies over it", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "mobile", "a phone's layout");
+  const snapshot = withMoments(true);
+  snapshot.moments!.ready = [friend];
+  await openFixture(page, true, snapshot);
+  const chat = page.locator(".pane-side .pane-content");
+  const bar = page.locator(".moment-bar");
+  for (const [width, height] of [
+    [360, 640],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(bar).toBeVisible();
+    // Two lines at most for a host: the reactions, then readiness and 3-2-1.
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(100);
+    expect((await chat.boundingBox())!.height).toBeGreaterThan(height / 3);
+  }
+  await page.getByText(/^Загрузилось: \d из 2$/).click();
+  const list = page.locator(".moment-ready-list");
+  await expect(list).toBeVisible();
+  const open = (await list.boundingBox())!;
+  const side = (await page.locator(".pane-side").boundingBox())!;
+  expect(open.y + open.height).toBeLessThanOrEqual(side.y);
+  await bar.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: ".local/moments-phone-list.png" });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test("readiness is reported by the loaded player, and a host's 3-2-1 starts the room for everyone", async ({
+  page,
+}) => {
+  const snapshot = withMoments(true);
+  snapshot.moments!.ready = [friend];
+  await openFixture(page, true, snapshot);
+  await expect(page.getByText("Загрузилось: 2 из 2")).toBeVisible();
+  expect(momentActions).toEqual([`ready:1:${snapshot.room.url}`]);
+  await page.getByText("Загрузилось: 2 из 2").click();
+  await expect(page.locator(".moment-ready-list li")).toHaveCount(2);
+  await page.getByRole("button", { name: /Старт 3-2-1/ }).click();
+  const count = page.locator(".room-player-frame .moment-countdown strong");
+  await expect(count).toHaveText("3");
+  await expect(count).toHaveText("2");
+  await expect(count).toHaveText("1");
+  await expect(count).toHaveText("Поехали!");
+  await expect
+    .poll(() => momentActions.filter((a) => a === "finish").length)
+    .toBe(1);
+  await expect(count).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __yt: { players: { state: number }[] };
+            }
+          ).__yt.players.at(-1)!.state,
+      ),
+    )
+    .toBe(1);
+});
+
+test("a countdown can be called off before zero", async ({ page }) => {
+  await openFixture(page, true, withMoments(true));
+  await page.getByRole("button", { name: /Старт 3-2-1/ }).click();
+  await page.getByRole("button", { name: /Отменить старт/ }).click();
+  await expect(page.locator(".moment-countdown")).toHaveCount(0);
+  await page.waitForTimeout(5000);
+  expect(momentActions).not.toContain("finish");
+});
+
+test("a player that reports nothing: people mark themselves ready", async ({
+  page,
+}) => {
+  const snapshot = withMoments(false);
+  delete snapshot.playback;
+  snapshot.room.url = "https://kinogo.example/watch/42";
+  await openFixture(page, true, snapshot);
+  await page.getByRole("button", { name: "У меня готово" }).click();
+  await expect(page.getByText("Загрузилось: 1 из 2")).toBeVisible();
+  await page.getByRole("button", { name: "Ещё не готово" }).click();
+  await expect(page.getByText("Загрузилось: 0 из 2")).toBeVisible();
 });

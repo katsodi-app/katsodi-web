@@ -11,6 +11,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import {
   createNetworkRoom,
@@ -56,6 +57,15 @@ import {
 } from "./music-mode";
 import { Cover } from "./room-card";
 import { fandoms } from "@/lib/fandoms";
+import {
+  MomentBar,
+  MomentsProvider,
+  useReadyReport,
+  useRoomMoments,
+} from "./room-moments";
+import { ReportButton } from "./report-button";
+import { GuestEntry, GuestsSetting } from "./guest-entry";
+import { admitsGuests } from "@/lib/guests";
 import { ChatComposer } from "./chat-composer";
 import { ChatSticker } from "./chat-sticker";
 import { RoomSourceForm } from "./room-source-form";
@@ -534,6 +544,24 @@ function RoomAction({
     </form>
   );
 }
+/** Folded words of someone the viewer blocked; one press shows them. */
+function BlockedMessage({ children }: { children: ReactNode }) {
+  const { t } = useWorkspace();
+  const [shown, setShown] = useState(false);
+  if (shown) return children;
+  return (
+    <p className="message-blocked">
+      {t.safety.blockedMessage}{" "}
+      <button
+        type="button"
+        className="text-link"
+        onClick={() => setShown(true)}
+      >
+        {t.safety.showBlocked}
+      </button>
+    </p>
+  );
+}
 function DeleteMessage({ id }: { id: string }) {
   const { t } = useWorkspace();
   const [result, submit, pending] = useActionState(
@@ -691,7 +719,10 @@ function ChatImage({ id }: { id: string }) {
 export function SharedRoom({
   initial,
   creationImportFailed = false,
+  guestEntry = false,
 }: {
+  /** This public room admits people without an account (migration 3900). */
+  guestEntry?: boolean;
   initial: RoomSnapshot;
   creationImportFailed?: boolean;
 }) {
@@ -803,7 +834,20 @@ export function SharedRoom({
   // Realtime signals trigger an immediate refresh; polling remains the
   // fallback and slows down while the subscription is live.
   const refreshNow = useRef<() => void>(() => {});
-  const live = useRoomSignal(roomId, () => refreshNow.current());
+  const moments = useRoomMoments({
+    roomId,
+    fromRoom: snapshot?.moments,
+    userId: snapshot?.userId ?? null,
+  });
+  const reportReady = useReadyReport(
+    roomId,
+    presenceActive && !!snapshot?.moments,
+  );
+  const live = useRoomSignal(
+    roomId,
+    () => refreshNow.current(),
+    moments.refresh,
+  );
   const liveRef = useRef(live);
   useEffect(() => {
     liveRef.current = live;
@@ -953,9 +997,14 @@ export function SharedRoom({
   // Music rooms: members add and play tracks unless the hosts keep that to
   // themselves (migration 3500; open when the column is absent).
   const membersQueue = room.members_queue !== false;
+  // Without an account (migration 3900): watches, chats and reacts.
+  const guest = !!profiles.find((p) => p.id === userId)?.is_guest;
   const canSwitch =
     canHost ||
-    (room.format === "music" && mine?.status === "active" && membersQueue);
+    (!guest &&
+      room.format === "music" &&
+      mine?.status === "active" &&
+      membersQueue);
   const profilesById = new Map(
     profiles.map((profile) => [profile.id, profile]),
   );
@@ -973,18 +1022,22 @@ export function SharedRoom({
   // Room website ("Open on each device"): when its migration is applied.
   const siteAvailable = video && open && snapshot.site !== undefined;
   // Link demos: shown when LiveKit and the demo migration are available.
-  const demoAvailable = open && snapshot.demo !== undefined;
-  const demoRunning = !!snapshot.demo && snapshot.demo.status !== "pending";
+  const demoAvailable = open && !guest && snapshot.demo !== undefined;
+  const demoRunning =
+    !guest && !!snapshot.demo && snapshot.demo.status !== "pending";
+  // Reports came with migration 3800, and so did the list of blocked people.
+  const canReport = !!userId && snapshot.blocked !== undefined;
+  const blocked = new Set(snapshot.blocked);
   const hostIds = members
     .filter((m) => m.role === "owner" || m.role === "moderator")
     .map((m) => m.user_id);
   // One order on every device: Player, Services, Screen, Browser, Search.
   const modes: StageMode[] = [
     "player",
-    ...(video && open ? (["services"] as const) : []),
+    ...(video && open && !guest ? (["services"] as const) : []),
     ...(demoAvailable ? (["demo"] as const) : []),
     ...(video && open ? (["browser"] as const) : []),
-    ...(video && open && snapshot.queue ? (["search"] as const) : []),
+    ...(video && open && !guest && snapshot.queue ? (["search"] as const) : []),
   ];
   const auto: StageMode = demoRunning
     ? "demo"
@@ -1056,6 +1109,21 @@ export function SharedRoom({
       version={profilesById.get(id)?.media_updated_at}
     />
   );
+  // Right under the picture of whichever tab is open: reactions also fly
+  // over a shown screen and the shared browser.
+  const momentBar = open && !ownMusic && (
+    <MomentBar
+      moments={moments}
+      roomId={room.id}
+      source={stage === "player" ? room.url : ""}
+      memberIds={members.map((m) => m.user_id).filter((id) => !isBot(id))}
+      userId={userId}
+      nameOf={nameOf}
+      canHost={canHost}
+      automatic={snapshot.playback !== undefined}
+      onChanged={refreshRoom}
+    />
+  );
   return (
     <RoomFullscreen>
       <div className="room-workspace">
@@ -1093,6 +1161,14 @@ export function SharedRoom({
                 {members.length}
               </span>
             )}
+            {canReport && room.owner_id !== userId && (
+              <ReportButton
+                type="room"
+                target={room.id}
+                name={room.name}
+                className="room-bar-report"
+              />
+            )}
           </div>
         </header>
         {error === "network" && (
@@ -1101,214 +1177,234 @@ export function SharedRoom({
           </p>
         )}
         <RoomLayout>
-          <div className="room-main">
-            {demoAvailable &&
-              canHost &&
-              snapshot.demo?.status === "pending" &&
-              snapshot.demo.user_id !== userId &&
-              stage !== "demo" && (
-                <div className="demo-request-bar" role="status">
-                  <MonitorPlay size={17} />
-                  <span>
-                    <strong>{nameOf(snapshot.demo.user_id)}</strong>{" "}
-                    {n.demoPendingHost}
-                  </span>
-                  <button
-                    type="button"
-                    className="button button-small button-primary"
-                    onClick={() => setStageChoice("demo")}
-                  >
-                    {n.demoReview}
-                  </button>
+          <MomentsProvider
+            moments={moments}
+            roomId={room.id}
+            userId={userId}
+            nameOf={nameOf}
+            onStarted={refreshRoom}
+          >
+            <div className="room-main">
+              {demoAvailable &&
+                canHost &&
+                snapshot.demo?.status === "pending" &&
+                snapshot.demo.user_id !== userId &&
+                stage !== "demo" && (
+                  <div className="demo-request-bar" role="status">
+                    <MonitorPlay size={17} />
+                    <span>
+                      <strong>{nameOf(snapshot.demo.user_id)}</strong>{" "}
+                      {n.demoPendingHost}
+                    </span>
+                    <button
+                      type="button"
+                      className="button button-small button-primary"
+                      onClick={() => setStageChoice("demo")}
+                    >
+                      {n.demoReview}
+                    </button>
+                  </div>
+                )}
+              {guest && snapshot.demo && snapshot.demo.status !== "pending" && (
+                <p className="notice" role="status">
+                  {t.guests.demo}
+                </p>
+              )}
+              {modes.length > 1 && (
+                <div
+                  className="stage-switch"
+                  role="group"
+                  aria-label={n.stageTabsLabel}
+                >
+                  {modes.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={stage === mode}
+                      onClick={() => setStageChoice(mode)}
+                    >
+                      <KIcon
+                        name={modeIcon[mode]}
+                        size={15}
+                        filled={stage === mode}
+                      />
+                      {modeLabel[mode]}
+                      {modeLive[mode] && (
+                        <span className="stage-live" aria-hidden="true" />
+                      )}
+                    </button>
+                  ))}
                 </div>
               )}
-            {modes.length > 1 && (
-              <div
-                className="stage-switch"
-                role="group"
-                aria-label={n.stageTabsLabel}
-              >
-                {modes.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={stage === mode}
-                    onClick={() => setStageChoice(mode)}
-                  >
-                    <KIcon
-                      name={modeIcon[mode]}
-                      size={15}
-                      filled={stage === mode}
-                    />
-                    {modeLabel[mode]}
-                    {modeLive[mode] && (
-                      <span className="stage-live" aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="stage-pane" hidden={stage !== "player"}>
-              {room.format === "music" && <MusicRoomGuide />}
-              {!video && open && canHost && (
-                <div className="music-room-settings">
-                  <MusicModeSetting
-                    roomId={room.id}
-                    mode={musicMode}
-                    onChanged={refreshRoom}
-                  />
-                  {room.members_queue !== undefined && (
-                    <MembersQueueSetting
+              <div className="stage-pane" hidden={stage !== "player"}>
+                {room.format === "music" && <MusicRoomGuide />}
+                {!video && open && canHost && (
+                  <div className="music-room-settings">
+                    <MusicModeSetting
                       roomId={room.id}
-                      open={membersQueue}
+                      mode={musicMode}
+                      onChanged={refreshRoom}
+                    />
+                    {room.members_queue !== undefined && (
+                      <MembersQueueSetting
+                        roomId={room.id}
+                        open={membersQueue}
+                        onChanged={refreshRoom}
+                      />
+                    )}
+                  </div>
+                )}
+                {ownMusic && open && !ownTrack.track && (
+                  <p className="form-hint own-music-hint">{n.ownMusicEmpty}</p>
+                )}
+                <RoomStage
+                  fandomId={room.fandom_id}
+                  art={room.art}
+                  format={room.format}
+                  url={ownMusic ? (ownTrack.track?.url ?? "") : room.url}
+                  roomId={room.id}
+                  enabled={joined && !room.closed_at}
+                  sync={
+                    ownMusic
+                      ? {
+                          roomUrl: ownTrack.track?.url ?? "",
+                          playback: null,
+                          receivedAt,
+                          canControl: true,
+                          personal: true,
+                          onEnded: ownTrack.ended,
+                        }
+                      : {
+                          roomUrl: room.url,
+                          playback: snapshot.playback,
+                          receivedAt,
+                          // Music rooms: any member controls playback (migration 2200).
+                          canControl: canSwitch,
+                          onReady: reportReady,
+                          onEnded:
+                            canSwitch && snapshot.queue?.length
+                              ? advanceQueue
+                              : undefined,
+                        }
+                  }
+                />
+                {stage === "player" && momentBar}
+                {open && snapshot.queue && (
+                  <section
+                    className="room-player-queue"
+                    aria-label={n.tabQueue}
+                  >
+                    <RoomQueue
+                      roomId={room.id}
+                      queue={snapshot.queue}
+                      canHost={canHost}
+                      userId={userId}
+                      onChanged={refreshRoom}
+                      format={video ? "video" : "music"}
+                      onUseScreen={toScreen}
+                      onUseBrowser={toBrowser}
+                      own={ownMusic ? ownTrack.own : undefined}
+                      membersQueue={membersQueue}
+                      guest={guest}
+                    />
+                  </section>
+                )}
+                {open && canSwitch && !ownMusic && (
+                  <RoomSourceForm
+                    id={room.id}
+                    music={room.format === "music"}
+                    url={room.url}
+                    available={room.source_updated_at !== undefined}
+                  />
+                )}
+              </div>
+              {modes.includes("services") && (
+                <div className="stage-pane" hidden={stage !== "services"}>
+                  <RoomServices
+                    roomId={room.id}
+                    canHost={canHost}
+                    onDone={() => {
+                      refreshRoom();
+                      setStageChoice("player");
+                    }}
+                    onUseScreen={toScreen}
+                    onUseBrowser={toBrowser}
+                  />
+                </div>
+              )}
+              {demoAvailable && (
+                <div className="stage-pane" hidden={stage !== "demo"}>
+                  <DemoStage
+                    roomId={room.id}
+                    demo={snapshot.demo ?? null}
+                    userId={userId ?? ""}
+                    canHost={canHost}
+                    hostIds={hostIds}
+                    active={stage === "demo"}
+                    nameOf={nameOf}
+                    onChanged={refreshRoom}
+                    initialUrl={demoPrefill}
+                  />
+                </div>
+              )}
+              {modes.includes("browser") && (
+                <div
+                  className={`stage-pane stage-browser${snapshot.browser ? " has-browser" : ""}${snapshot.site ? " has-site" : ""}`}
+                  hidden={stage !== "browser"}
+                >
+                  {browserAvailable ? (
+                    <SharedBrowser
+                      roomId={room.id}
+                      browser={snapshot.browser ?? null}
+                      canHost={canHost}
+                      onChanged={refreshRoom}
+                      initialUrl={browserPrefill}
+                    />
+                  ) : (
+                    <section className="browser-app-only">
+                      <header>
+                        <span>
+                          <KIcon name="globe" size={17} />
+                          {n.browserTitle}
+                        </span>
+                      </header>
+                      <div className="player-state" role="note">
+                        <KIcon name="monitor" size={38} />
+                        <h2>{n.browserTitle}</h2>
+                        <p>{n.browserHostAppOnly}</p>
+                        <p>{n.browserHostPhoneNote}</p>
+                      </div>
+                    </section>
+                  )}
+                  {siteAvailable && (
+                    <RoomWebsite
+                      roomId={room.id}
+                      site={snapshot.site ?? null}
+                      canHost={canHost}
+                      sharedBrowser={browserAvailable}
+                      initialUrl={browserPrefill}
+                      onOpenInBrowser={(url) => {
+                        setBrowserPrefill(url);
+                        setStageChoice("browser");
+                      }}
                       onChanged={refreshRoom}
                     />
                   )}
                 </div>
               )}
-              {ownMusic && open && !ownTrack.track && (
-                <p className="form-hint own-music-hint">{n.ownMusicEmpty}</p>
-              )}
-              <RoomStage
-                fandomId={room.fandom_id}
-                art={room.art}
-                format={room.format}
-                url={ownMusic ? (ownTrack.track?.url ?? "") : room.url}
-                roomId={room.id}
-                enabled={joined && !room.closed_at}
-                sync={
-                  ownMusic
-                    ? {
-                        roomUrl: ownTrack.track?.url ?? "",
-                        playback: null,
-                        receivedAt,
-                        canControl: true,
-                        personal: true,
-                        onEnded: ownTrack.ended,
-                      }
-                    : {
-                        roomUrl: room.url,
-                        playback: snapshot.playback,
-                        receivedAt,
-                        // Music rooms: any member controls playback (migration 2200).
-                        canControl: canSwitch,
-                        onEnded:
-                          canSwitch && snapshot.queue?.length
-                            ? advanceQueue
-                            : undefined,
-                      }
-                }
-              />
-              {open && snapshot.queue && (
-                <section className="room-player-queue" aria-label={n.tabQueue}>
-                  <RoomQueue
+              {modes.includes("search") && (
+                <div className="stage-pane" hidden={stage !== "search"}>
+                  <RoomSearch
                     roomId={room.id}
                     queue={snapshot.queue}
-                    canHost={canHost}
-                    userId={userId}
-                    onChanged={refreshRoom}
-                    format={video ? "video" : "music"}
-                    onUseScreen={toScreen}
-                    onUseBrowser={toBrowser}
-                    own={ownMusic ? ownTrack.own : undefined}
-                    membersQueue={membersQueue}
+                    active={stage === "search"}
+                    onAdded={refreshRoom}
                   />
-                </section>
+                </div>
               )}
-              {open && canSwitch && !ownMusic && (
-                <RoomSourceForm
-                  id={room.id}
-                  music={room.format === "music"}
-                  url={room.url}
-                  available={room.source_updated_at !== undefined}
-                />
-              )}
+              {(stage === "demo" || stage === "browser") && momentBar}
             </div>
-            {modes.includes("services") && (
-              <div className="stage-pane" hidden={stage !== "services"}>
-                <RoomServices
-                  roomId={room.id}
-                  canHost={canHost}
-                  onDone={() => {
-                    refreshRoom();
-                    setStageChoice("player");
-                  }}
-                  onUseScreen={toScreen}
-                  onUseBrowser={toBrowser}
-                />
-              </div>
-            )}
-            {demoAvailable && (
-              <div className="stage-pane" hidden={stage !== "demo"}>
-                <DemoStage
-                  roomId={room.id}
-                  demo={snapshot.demo ?? null}
-                  userId={userId ?? ""}
-                  canHost={canHost}
-                  hostIds={hostIds}
-                  active={stage === "demo"}
-                  nameOf={nameOf}
-                  onChanged={refreshRoom}
-                  initialUrl={demoPrefill}
-                />
-              </div>
-            )}
-            {modes.includes("browser") && (
-              <div
-                className={`stage-pane stage-browser${snapshot.browser ? " has-browser" : ""}${snapshot.site ? " has-site" : ""}`}
-                hidden={stage !== "browser"}
-              >
-                {browserAvailable ? (
-                  <SharedBrowser
-                    roomId={room.id}
-                    browser={snapshot.browser ?? null}
-                    canHost={canHost}
-                    onChanged={refreshRoom}
-                    initialUrl={browserPrefill}
-                  />
-                ) : (
-                  <section className="browser-app-only">
-                    <header>
-                      <span>
-                        <KIcon name="globe" size={17} />
-                        {n.browserTitle}
-                      </span>
-                    </header>
-                    <div className="player-state" role="note">
-                      <KIcon name="monitor" size={38} />
-                      <h2>{n.browserTitle}</h2>
-                      <p>{n.browserHostAppOnly}</p>
-                      <p>{n.browserHostPhoneNote}</p>
-                    </div>
-                  </section>
-                )}
-                {siteAvailable && (
-                  <RoomWebsite
-                    roomId={room.id}
-                    site={snapshot.site ?? null}
-                    canHost={canHost}
-                    sharedBrowser={browserAvailable}
-                    initialUrl={browserPrefill}
-                    onOpenInBrowser={(url) => {
-                      setBrowserPrefill(url);
-                      setStageChoice("browser");
-                    }}
-                    onChanged={refreshRoom}
-                  />
-                )}
-              </div>
-            )}
-            {modes.includes("search") && (
-              <div className="stage-pane" hidden={stage !== "search"}>
-                <RoomSearch
-                  roomId={room.id}
-                  queue={snapshot.queue}
-                  active={stage === "search"}
-                  onAdded={refreshRoom}
-                />
-              </div>
-            )}
-          </div>
+          </MomentsProvider>
           <Tabs.Root
             className="room-side"
             value={active}
@@ -1349,7 +1445,15 @@ export function SharedRoom({
                 </Tabs.Trigger>
               </Tabs.List>
             )}
-            {open && (
+            {open && guest && (
+              <p className="guest-note" role="note">
+                <span>{t.guests.you}</span>
+                <Link href="/signup" className="text-link">
+                  {t.guests.signup}
+                </Link>
+              </p>
+            )}
+            {open && !guest && (
               <div className="room-voice-strip">
                 <VoiceLounge roomId={room.id} profiles={profiles} compact />
               </div>
@@ -1385,6 +1489,7 @@ export function SharedRoom({
                       {n.login}
                     </Link>
                   )}
+                  {!userId && guestEntry && <GuestEntry room={room.id} />}
                 </div>
               ) : (
                 <>
@@ -1456,6 +1561,12 @@ export function SharedRoom({
                                   <Emoji char="🤖" label="" /> {n.botMark}
                                 </span>
                               )}
+                              {profilesById.get(message.sender_id)
+                                ?.is_guest && (
+                                <span className="message-role role-guest">
+                                  {t.guests.badge}
+                                </span>
+                              )}
                               {(role === "owner" || role === "moderator") && (
                                 <span className={`message-role role-${role}`}>
                                   {n[role]}
@@ -1496,8 +1607,16 @@ export function SharedRoom({
                                 )}
                               </p>
                             )}
-                            {message.kind === "sticker" &&
-                            isStickerId(message.sticker_id) ? (
+                            {blocked.has(message.sender_id) ? (
+                              <BlockedMessage>
+                                <p className="message-bubble">
+                                  {message.kind === "text"
+                                    ? message.body
+                                    : shortText(message)}
+                                </p>
+                              </BlockedMessage>
+                            ) : message.kind === "sticker" &&
+                              isStickerId(message.sticker_id) ? (
                               <ChatSticker
                                 id={message.sticker_id}
                                 label={n[`sticker${message.sticker_id}`]}
@@ -1563,6 +1682,19 @@ export function SharedRoom({
                                   />
                                 </button>
                               )}
+                              {canReport &&
+                                message.sender_id !== userId &&
+                                !isBot(message.sender_id) && (
+                                  <ReportButton
+                                    type="message"
+                                    target={message.id}
+                                    name={`${nameOf(message.sender_id)}: ${shortText(message)}`}
+                                    blockUser={
+                                      guest ? undefined : message.sender_id
+                                    }
+                                    onDone={refreshRoom}
+                                  />
+                                )}
                               {(message.sender_id === userId || canHost) && (
                                 <DeleteMessage id={message.id} />
                               )}
@@ -1590,6 +1722,7 @@ export function SharedRoom({
                         refreshRoom();
                       }}
                       mediaEnabled={!!snapshot.mediaEnabled}
+                      guest={guest}
                       onSent={() => setRefresh((value) => value + 1)}
                       reply={
                         replying
@@ -1659,6 +1792,8 @@ export function SharedRoom({
                               <>
                                 <Emoji char="🤖" label="" /> {n.botMark}
                               </>
+                            ) : profilesById.get(member.user_id)?.is_guest ? (
+                              t.guests.badge
                             ) : (
                               n[member.role]
                             )}
@@ -1666,17 +1801,23 @@ export function SharedRoom({
                         </span>
                       </span>
                       <div className="member-actions">
-                        {mine?.role === "owner" && member.role !== "owner" && (
-                          <RoomAction
-                            room={room.id}
-                            user={member.user_id}
-                            operation={
-                              member.role === "moderator" ? "demote" : "promote"
-                            }
-                          >
-                            {member.role === "moderator" ? n.demote : n.promote}
-                          </RoomAction>
-                        )}
+                        {mine?.role === "owner" &&
+                          member.role !== "owner" &&
+                          !profilesById.get(member.user_id)?.is_guest && (
+                            <RoomAction
+                              room={room.id}
+                              user={member.user_id}
+                              operation={
+                                member.role === "moderator"
+                                  ? "demote"
+                                  : "promote"
+                              }
+                            >
+                              {member.role === "moderator"
+                                ? n.demote
+                                : n.promote}
+                            </RoomAction>
+                          )}
                         {(mine?.role === "owner" ||
                           (mine?.role === "moderator" &&
                             member.role === "member")) &&
@@ -1690,10 +1831,28 @@ export function SharedRoom({
                               {n.kick}
                             </RoomAction>
                           )}
+                        {canReport &&
+                          member.user_id !== userId &&
+                          !isBot(member.user_id) && (
+                            <ReportButton
+                              type="user"
+                              target={member.user_id}
+                              name={nameOf(member.user_id)}
+                              blockUser={guest ? undefined : member.user_id}
+                              onDone={refreshRoom}
+                            />
+                          )}
                       </div>
                     </li>
                   ))}
                 </ul>
+                {canHost && open && room.guests_allowed !== undefined && (
+                  <GuestsSetting
+                    roomId={room.id}
+                    open={admitsGuests(room)}
+                    onChanged={refreshRoom}
+                  />
+                )}
                 {mine?.role === "owner" && !room.closed_at && (
                   <InvitePanel room={room.id} invites={snapshot.invites} />
                 )}
@@ -1719,7 +1878,10 @@ export function SharedRoom({
 export function JoinInvitation({
   configured,
   signedIn,
+  guests = false,
 }: {
+  /** People without an account may enter here (migration 3900). */
+  guests?: boolean;
   configured: boolean;
   signedIn: boolean;
 }) {
@@ -1754,9 +1916,17 @@ export function JoinInvitation({
         ) : !token ? (
           <p>{n.inviteMissing}</p>
         ) : !signedIn ? (
-          <Link className="button button-primary" href="/login?next=/join">
-            {n.login}
-          </Link>
+          <div className="invitation-ways">
+            <Link className="button button-primary" href="/login?next=/join">
+              {n.login}
+            </Link>
+            {guests && (
+              <>
+                <span className="invitation-or">{t.guests.or}</span>
+                <GuestEntry token={token} />
+              </>
+            )}
+          </div>
         ) : (
           <form className="form-card" action={submit}>
             <input type="hidden" name="token" value={token} />

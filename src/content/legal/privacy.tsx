@@ -9,7 +9,7 @@ export const privacy: LegalDoc = {
   summary:
     "How the current version of Katsodi handles accounts, rooms, messages, live media and browser preferences.",
   version: privacyVersion,
-  updated: "2026-12-03",
+  updated: "2026-12-23",
   descriptionOnly: true,
   sections: [
     {
@@ -53,6 +53,27 @@ export const privacy: LegalDoc = {
               Friend requests, friendships, blocks, progression and fandom
               suggestions. Minutes spent in each room per day, and the time
               spent in the same room with each friend.
+            </li>
+            <li>
+              Reactions in a room and whether your player has loaded the video.
+            </li>
+            <li>
+              Events you plan, events you said you are coming to, and the
+              notices made from them and from room invitations.
+            </li>
+            <li>
+              Reports: who sent one, the reason and a copy of what was reported
+              (the message, or the profile or room details), and the record of
+              the administrator’s decisions, including suspensions.
+            </li>
+            <li>
+              For a guest who enters by a room link without an account: the
+              nickname, a temporary guest identifier, and what they write in the
+              room.
+            </li>
+            <li>
+              If you turn on push notifications: the address your browser gives
+              for them, its encryption keys and your language.
             </li>
             <li>
               Technical request information such as IP address, browser and
@@ -194,7 +215,12 @@ export const privacy: LegalDoc = {
           rooms after 30 minutes and music rooms after 10 days, along with chat,
           chat images, queues and invitations. Account and profile records
           support the account while it exists. For an account-deletion request,
-          use the contact below.
+          use the contact below. Reactions are kept for about a minute.
+          Notices are deleted after 30 days, and events 30 days after they
+          start. Guest identities are removed with their messages: after a day
+          when they are in no open room and left no messages, otherwise after 30
+          days. Reports and the moderation record have no automatic deletion:
+          they keep the copy even when the message or room is gone.
         </p>
       ),
     },
@@ -212,6 +238,12 @@ export const privacy: LegalDoc = {
             enabled.
           </li>
           <li>Hyperbeam provides the optional shared browser.</li>
+          <li>
+            With push notifications on, your browser’s own push service (for
+            example Google, Mozilla, Apple or Microsoft) delivers them. The
+            text is encrypted for your browser; the service sees when a notice
+            is sent and to which browser.
+          </li>
           <li>
             External media providers deliver their own players, content and
             related requests.

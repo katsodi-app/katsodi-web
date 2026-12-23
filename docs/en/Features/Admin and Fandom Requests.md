@@ -70,3 +70,4 @@ Request page: signed out (sign-in prompt) · form · my requests with Waiting / 
 - [[docs/en/Home]]
 - [[docs/en/Features/Fandoms]]
 - [[docs/en/Acceptance Checklist]]
+- [[docs/en/Features/Moderation]]

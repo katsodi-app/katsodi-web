@@ -8,6 +8,8 @@ React escapes user-provided text. Only HTTPS links are allowed, without credenti
 
 Headers: nosniff, DENY framing, strict-origin-when-cross-origin, HSTS, a static CSP without nonces (see [[docs/en/Deployment]]), camera/geolocation disabled and microphone limited to the own origin. Nonce-based CSP, rate limits, RLS and server-side authorization are future work; do not treat the prototype as production-ready. There is no analytics or voice recording.
 
+Guests, reports and push are described in [[docs/en/Features/Guest Access]], [[docs/en/Features/Moderation]] and [[docs/en/Features/Events and Notifications]]: guests can do only the listed actions; only the administrator sees the copies in reports; push text is encrypted for the recipient's browser.
+
 ## Related notes
 
 - [[docs/en/Features/Content Providers]]

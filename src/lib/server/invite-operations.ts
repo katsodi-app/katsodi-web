@@ -1,5 +1,5 @@
 import "server-only";
-import { currentAccount } from "@/lib/supabase/server";
+import { currentActor } from "@/lib/supabase/server";
 import { inviteTokenSchema, uuid, type ActionResult } from "./contracts";
 
 /**
@@ -11,7 +11,7 @@ export async function redeemInviteToken(
 ): Promise<{ status: "redeemed"; roomId: string } | ActionResult> {
   const token = inviteTokenSchema.safeParse(form.get("token"));
   if (!token.success) return { status: "error", code: "invalid" };
-  const { client, user } = await currentAccount();
+  const { client, user } = await currentActor();
   if (!client) return { status: "error", code: "unconfigured" };
   if (!user) return { status: "error", code: "auth" };
   try {
@@ -19,6 +19,8 @@ export async function redeemInviteToken(
       p_token: token.data,
     });
     const id = uuid.safeParse(data);
+    if (error?.message?.includes("guests_closed"))
+      return { status: "error", code: "guestsClosed" };
     if (error || !id.success) return { status: "error", code: "failed" };
     return { status: "redeemed", roomId: id.data };
   } catch {

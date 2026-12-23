@@ -7,8 +7,8 @@ export const guidelines: LegalDoc = {
   title: "Community Guidelines",
   summary:
     "How to be good company in Katsodi rooms: what is welcome, what is not, and what happens when rules are broken.",
-  version: "0.2",
-  updated: "2026-11-10",
+  version: "0.3",
+  updated: "2026-12-23",
   sections: [
     {
       id: "respect",
@@ -165,6 +165,10 @@ export const guidelines: LegalDoc = {
         <>
           <p>What you can do right now inside Katsodi:</p>
           <ul>
+            <li>
+              report a message, a person or a room: the administrator receives
+              the reason you chose and a copy of what you reported;
+            </li>
             <li>block a person from your friends page;</li>
             <li>
               leave the room, or, as an owner or moderator, delete the message
@@ -173,10 +177,11 @@ export const guidelines: LegalDoc = {
             <li>tell the room owner or a moderator in the room.</li>
           </ul>
           <p>
-            A report button is not available yet. Until it is, report serious
-            problems to <OwnerFact field="supportEmail" /> with the room
-            address, the username involved, the time and, if possible, a
-            screenshot. In an emergency, contact local emergency services.
+            The person you report is not told who reported them. The Moderation
+            page shows whether your report has been decided. You can also write
+            to <OwnerFact field="supportEmail" /> with the room address, the
+            username involved, the time and, if possible, a screenshot. In an
+            emergency, contact local emergency services.
           </p>
         </>
       ),

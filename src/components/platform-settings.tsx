@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download, Gauge, ScrollText } from "lucide-react";
+import { Bell, Download, Gauge, ScrollText } from "lucide-react";
 import {
   setSyncLog,
   subscribeSyncLog,
@@ -14,6 +14,12 @@ import {
   subscribeInstall,
   type InstallState,
 } from "@/lib/platform/install";
+import {
+  disablePush,
+  enablePush,
+  pushState,
+  type PushState,
+} from "@/lib/platform/push";
 import {
   isResourceMode,
   readResourceSignals,
@@ -156,6 +162,78 @@ export function SyncLogSettings() {
           {n.syncLogCopy}
         </button>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Settings: push notifications in this browser (migration 4000). Asked for
+ * by the button only; says plainly when the browser or the server can't.
+ */
+export function PushSettings() {
+  const { t, locale } = useWorkspace();
+  const n = t.notices;
+  // "": the server has no push keys, or nobody is signed in.
+  const [key, setKey] = useState<string | null>(null);
+  const [state, setState] = useState<PushState | null>(null);
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void Promise.all([
+      fetch("/api/account/notices")
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null),
+      pushState(),
+    ]).then(([notices, now]) => {
+      if (!current) return;
+      setKey(notices?.pushKey ?? "");
+      setState(now);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+  const toggle = async () => {
+    setPending(true);
+    setFailed(false);
+    if (state === "on") await disablePush();
+    else setFailed(!(await enablePush(key ?? "", locale)));
+    setState(await pushState());
+    setPending(false);
+  };
+  if (state === null || key === null) return null;
+  const usable = state === "on" || (state === "off" && key !== "");
+  return (
+    <section id="notifications">
+      <div>
+        <h2>
+          <Bell size={17} aria-hidden="true" /> {n.push}
+        </h2>
+        <p>{n.pushHint}</p>
+        <p className="settings-note" role="status">
+          {failed && state === "off"
+            ? n.pushFailed
+            : state === "on"
+              ? n.pushEnabled
+              : state === "unsupported"
+                ? n.pushUnsupported
+                : state === "blocked"
+                  ? n.pushBlocked
+                  : key === ""
+                    ? n.pushUnconfigured
+                    : ""}
+        </p>
+      </div>
+      {usable && (
+        <button
+          className="button button-secondary"
+          disabled={pending}
+          onClick={() => void toggle()}
+        >
+          {state === "on" ? n.pushOff : n.pushOn}
+        </button>
+      )}
     </section>
   );
 }

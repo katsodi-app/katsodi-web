@@ -49,7 +49,7 @@ tags: [katsodi/feature, katsodi/native, katsodi/backend]
 
 ## Ограничения и следующие шаги
 - До применения миграции на рабочем Supabase API отвечает «недоступно», и блок скрыт.
-- ПК (Windows и Linux) и Android. Сайт пока не показывает приглашения. На Android нет push-уведомлений: закрытое приложение приглашений не получает.
+- ПК (Windows и Linux) и Android. На сайте приглашения приходят в уведомления (колокольчик и push). На Android нет push-уведомлений: закрытое приложение приглашений не получает.
 - Опрос раз в 8 секунд: карточка может появиться с задержкой до 8 секунд.
 
 ## Связанные заметки
@@ -57,3 +57,4 @@ tags: [katsodi/feature, katsodi/native, katsodi/backend]
 - [[docs/Features/Friends]]
 - [[docs/Features/Room Invitations]]
 - [[docs/Features/Private Rooms and Invites]]
+- [[docs/Features/Events and Notifications]]

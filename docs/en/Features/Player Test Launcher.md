@@ -52,3 +52,4 @@ Every copy gets to "plays", and its difference from the host stays within a frac
 - [[docs/en/Home]]
 - [[docs/en/Features/Shared Playback]]
 - [[docs/en/Features/Native Desktop Client]]
+- [[docs/en/Features/Room Moments]]

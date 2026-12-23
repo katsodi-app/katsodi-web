@@ -70,5 +70,6 @@ export function roomSignature(snapshot: RoomSnapshot): string {
     ...snapshot,
     room: { ...snapshot.room, last_occupied_at: null, inactive_at: null },
     playback: snapshot.playback && { ...snapshot.playback, position: 0 },
+    moments: snapshot.moments && { ...snapshot.moments, now: "" },
   });
 }

@@ -32,7 +32,8 @@ tags: [katsodi/design, katsodi/routes]
 | /settings | Индекс разделов, темы, язык, локальные данные, профиль | Только действующие настройки |
 | /join | Приглашение в отдельной карточке | Нет токена / нужен вход / принятие / ошибка |
 | /invite/[token] | Безопасный redirect к /join#TOKEN | Совместимый alias; fragment-ссылка предпочтительна |
-| /moderation | Брендовый shield, разделы будущего рабочего места | Никаких приватных очередей или выданных глобальных ролей |
+| /moderation | Свои жалобы и их решение | Очередь жалоб — только у администратора в /admin |
+| /events, /events/new, /notifications | Вечера, «я приду», уведомления | Нужна миграция 4000 и вход |
 | /credits | Редакционный intro, источники изображений | Действующие внешние ссылки и лицензии |
 | /login, /signup | Отдельный split-layout без навигационного шума | Существующие Server Actions и disabled без config |
 | /forgot-password, /reset-password, /verify-email | Единый auth flow | Ошибки, pending, инструкция почты, resend |

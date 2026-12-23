@@ -16,7 +16,10 @@ function Preview() {
   if (window.__chatShell)
     return (
       <Shell>
-        <SharedRoom initial={window.__chatFixture} />
+        <SharedRoom
+          initial={window.__chatFixture}
+          guestEntry={Reflect.get(window, "__guestEntry") === true}
+        />
       </Shell>
     );
   return (
@@ -31,6 +34,7 @@ function Preview() {
         <SharedRoom
           initial={window.__chatFixture}
           creationImportFailed={window.__creationImportFailed}
+          guestEntry={Reflect.get(window, "__guestEntry") === true}
         />
       </main>
     </>

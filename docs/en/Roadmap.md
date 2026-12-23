@@ -92,11 +92,17 @@
 **Features and polish:**
 - [ ] The room follows the host's stage tab; a failed player link offers "Open as website".
 - [ ] Hyperbeam shared browser key, if wanted.
-- [ ] Moderation audit log, account export and deletion.
+- [ ] Account export and deletion.
 - [ ] Remove old CSS layers that newer styles override.
 - [ ] Presenting a demo from phones needs a native app; mobile browsers cannot share the screen.
 
-All visual routes/limitations are listed in [[docs/en/Page Catalogue]]. New /friends and /moderation screens present future services rather than completed backends. Without Supabase, auth forms/shared rooms explicitly show unavailability. Unknown routes return 404.
+All visual routes/limitations are listed in [[docs/en/Page Catalogue]]. /friends and /moderation work once their migrations are applied. Without Supabase, auth forms/shared rooms explicitly show unavailability. Unknown routes return 404.
+
+## Update 2026-12-23
+
+- [x] Code for reactions, readiness and the countdown, reports and moderation, guest entry, events and notifications: [[docs/en/Features/Room Moments]], [[docs/en/Features/Moderation]], [[docs/en/Features/Guest Access]], [[docs/en/Features/Events and Notifications]].
+- [ ] Apply migrations 3700–4000, turn on anonymous sign-ins, set the push keys and accept it all on the live project ([[docs/en/Backend Setup]]).
+- [ ] FCM and APNs, so reminders reach closed apps.
 
 ## Related notes
 

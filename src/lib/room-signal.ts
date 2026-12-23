@@ -37,11 +37,18 @@ function signalClient(): SupabaseClient | null {
  * Returns whether the Realtime subscription is live, so callers can poll less
  * often while it is.
  */
-export function useRoomSignal(roomId: string, onChange: () => void) {
+export function useRoomSignal(
+  roomId: string,
+  onChange: () => void,
+  /** Reactions, readiness or the countdown changed, nothing else (3700). */
+  onMoment?: () => void,
+) {
   const [live, setLive] = useState(false);
   const callback = useRef(onChange);
+  const momentCallback = useRef(onMoment);
   useEffect(() => {
     callback.current = onChange;
+    momentCallback.current = onMoment;
   });
   useEffect(() => {
     const realtime = signalClient();
@@ -54,6 +61,7 @@ export function useRoomSignal(roomId: string, onChange: () => void) {
         clearTimeout(timer);
         timer = setTimeout(() => callback.current(), 120);
       })
+      .on("broadcast", { event: "moment" }, () => momentCallback.current?.())
       .subscribe((status) => setLive(status === "SUBSCRIBED"));
     return () => {
       clearTimeout(timer);

@@ -26,6 +26,8 @@ erDiagram
 
 Media-миграция добавляет room_messages.kind, sticker_id, image_path/image_width/image_height/image_bytes и CHECK на согласованность типа. Изображения хранятся отдельно в приватном Storage bucket chat-images. Уникальный image_path не допускает повторной публикации одного объекта. Эта миграция пока не применялась агентом в облаке — [[docs/Features/Chat Media]].
 
+Миграции 3700–4000 (код готов, в облаке не применены): room_reactions, room_ready, room_countdowns; reports, account_suspensions, moderation_log; profiles.is_guest, rooms.guests_allowed; room_events, event_attendees, notifications, push_subscriptions. Все таблицы закрыты RLS, доступ через функции.
+
 ## Связанные заметки
 - [[docs/Architecture]]
 - [[docs/Security and Privacy]]

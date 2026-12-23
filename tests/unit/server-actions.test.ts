@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({
   currentAccount: mocks.currentAccount,
+  currentActor: mocks.currentAccount,
   serverSupabase: mocks.serverSupabase,
 }));
 vi.mock("next/navigation", () => ({

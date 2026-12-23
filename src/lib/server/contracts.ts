@@ -33,6 +33,10 @@ export function safeNext(value: unknown, fallback = "/account") {
     value === "/account" ||
     value === "/onboarding" ||
     value === "/friends" ||
+    value === "/events" ||
+    value === "/events/new" ||
+    value === "/notifications" ||
+    /^\/events\/[a-f0-9-]{36}$/.test(value) ||
     value === "/rooms" ||
     value === "/network" ||
     value === "/reset-password" ||
@@ -49,6 +53,14 @@ export type ActionResult = {
     | "terms"
     | "auth"
     | "failed"
+    | "suspended"
+    | "eventTime"
+    | "eventLimit"
+    | "inviteOver"
+    | "guestsClosed"
+    | "guestsFull"
+    | "guestsUnavailable"
+    | "guestLinks"
     | "sent"
     | "saved"
     | "rateLimit"

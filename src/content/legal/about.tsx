@@ -9,7 +9,7 @@ export const about: LegalDoc = {
   summary:
     "Katsodi is a place to watch, listen and talk together with people who love the same stories.",
   version: "0.1",
-  updated: "2026-11-12",
+  updated: "2026-12-23",
   informational: true,
   sections: [
     {
@@ -109,8 +109,9 @@ export const about: LegalDoc = {
       body: (
         <p>
           Katsodi is in active development, and some parts are not finished:
-          voice and demos do not work on phones yet, and reporting tools are
-          still planned. Katsodi is an unregistered project operated from{" "}
+          demos cannot be presented from a phone browser yet, and account
+          deletion is by request. Katsodi is an unregistered project operated
+          from{" "}
           <OwnerFact field="operatingCountry" />, not a registered company.
           Questions and ideas are welcome on the{" "}
           <Link href="/contact">Contact page</Link>.

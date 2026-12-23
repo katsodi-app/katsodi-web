@@ -35,7 +35,10 @@ export function ChatComposer({
   onDemo,
   reply = null,
   onCancelReply,
+  guest = false,
 }: {
+  /** Without an account: text and stickers only (migration 3900). */
+  guest?: boolean;
   room: string;
   mediaEnabled: boolean;
   onSent: () => void;
@@ -233,7 +236,7 @@ export function ChatComposer({
             title={n.stickers}
             aria-expanded={picker}
             aria-controls="chat-sticker-picker"
-            disabled={!mediaEnabled || pending}
+            disabled={(!mediaEnabled && !guest) || pending}
             onClick={() => {
               setPicker(!picker);
               setFileError("");
@@ -241,16 +244,18 @@ export function ChatComposer({
           >
             <Smile size={20} />
           </button>
-          <button
-            type="button"
-            className="chat-icon-button"
-            aria-label={n.attachImage}
-            title={n.imageLimit}
-            disabled={!mediaEnabled || pending}
-            onClick={() => input.current?.click()}
-          >
-            <ImagePlus size={20} />
-          </button>
+          {!guest && (
+            <button
+              type="button"
+              className="chat-icon-button"
+              aria-label={n.attachImage}
+              title={n.imageLimit}
+              disabled={!mediaEnabled || pending}
+              onClick={() => input.current?.click()}
+            >
+              <ImagePlus size={20} />
+            </button>
+          )}
           {demoEnabled && (
             <button
               type="button"
@@ -330,7 +335,7 @@ export function ChatComposer({
           </div>
         </fieldset>
       )}
-      {!mediaEnabled && (
+      {!mediaEnabled && !guest && (
         <small className="chat-media-hint">{n.mediaUnavailable}</small>
       )}
       {fileError && (

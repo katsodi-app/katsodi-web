@@ -45,3 +45,4 @@ PGlite проверяет SQL-логику; конкурентные сетев�
 - [[docs/Backend Setup]]
 - [[docs/Architecture]]
 - [[docs/Verification]]
+- [[docs/Features/Guest Access]]

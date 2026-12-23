@@ -1,4 +1,6 @@
 import "server-only";
+import { moderationState } from "./moderation";
+import type { ModerationState } from "@/lib/reports";
 import { z } from "zod";
 import { currentAccount } from "@/lib/supabase/server";
 import {
@@ -79,6 +81,8 @@ export type AdminState = {
   requests: FandomRequest[];
   followers: Record<string, number>;
   community: CommunityFandom[];
+  /** Reports (migration 3800); undefined before it. */
+  moderation?: ModerationState;
 };
 
 /**
@@ -90,7 +94,7 @@ export async function adminState(): Promise<AdminState | null> {
   if (!client || !user) return null;
   const admin = await client.rpc("is_admin");
   if (admin.error || admin.data !== true) return null;
-  const [accounts, requests, followers, community] = await Promise.all([
+  const [accounts, requests, followers, community, moderation] = await Promise.all([
     client.rpc("admin_accounts"),
     client
       .from("fandom_requests")
@@ -99,6 +103,7 @@ export async function adminState(): Promise<AdminState | null> {
       .limit(500),
     client.rpc("admin_fandom_followers"),
     communityFandoms(),
+    moderationState(client),
   ]);
   const parsedAccounts = adminAccountRecord.array().safeParse(accounts.data);
   const parsedRequests = fandomRequestRecord.array().safeParse(requests.data);
@@ -114,6 +119,7 @@ export async function adminState(): Promise<AdminState | null> {
         )
       : {},
     community,
+    moderation,
   };
 }
 

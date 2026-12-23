@@ -49,7 +49,7 @@ The friend sees only the inviter's name and the room's name. People who blocked 
 
 ## Limits and next steps
 - Until the migration is applied on the production Supabase, the API answers "unavailable" and the block is hidden.
-- Desktop (Windows and Linux) and Android. The website doesn't show invitations yet. Android has no push: a closed app gets no invitations.
+- Desktop (Windows and Linux) and Android. On the website invitations arrive as notices (the bell and push). Android has no push: a closed app gets no invitations.
 - Polling every 8 seconds: the card can appear up to 8 seconds late.
 
 ## Related notes
@@ -57,3 +57,4 @@ The friend sees only the inviter's name and the room's name. People who blocked 
 - [[docs/en/Features/Friends]]
 - [[docs/en/Features/Room Invitations]]
 - [[docs/en/Features/Private Rooms and Invites]]
+- [[docs/en/Features/Events and Notifications]]

@@ -57,3 +57,4 @@ PGlite checks SQL logic; concurrent requests against real Supabase and invitatio
 - [[docs/en/Backend Setup]]
 - [[docs/en/Architecture]]
 - [[docs/en/Verification]]
+- [[docs/en/Features/Guest Access]]

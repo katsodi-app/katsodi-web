@@ -28,7 +28,7 @@ Every visitor. Installing changes nothing about accounts, rooms or permissions.
 - The service worker is registered only in production builds. In development it is not registered and an earlier registration is removed, so hot reload is never cached.
 - Inside the desktop app the service worker is not registered (and an earlier one is removed): the shell has its own recovery screen, so there is one cache controller per environment.
 - A new service worker version does not take over open pages: no `skipWaiting`, no `clients.claim`. It activates after every Katsodi tab and window is closed, never during a call, a screen share or an unsent form.
-- No push notifications and no background sync: installing does not add a messaging backend.
+- Push notifications are turned on separately in Settings ([[docs/en/Features/Events and Notifications]]); installing does not turn them on. There is no background sync.
 
 ## Interface and states
 Settings → App shows one of: install button with a hint; "open as an installed app"; iOS instructions; "this browser is not offering installation"; or, in the desktop app, its version and a note that its sign-in is separate. The offline page uses the stored language and palette (all five palettes; System follows the device), the logo and Manrope.
@@ -60,3 +60,4 @@ A first visit without a network cannot work: the offline page exists only after 
 - [[docs/en/Features/Native Desktop Client]]
 - [[docs/en/Features/Low Resource Mode]]
 - [[docs/en/Features/Settings]]
+- [[docs/en/Features/Events and Notifications]]

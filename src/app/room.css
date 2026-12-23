@@ -2196,3 +2196,223 @@ polyline.demo-highlighter {
 .members-queue-closed {
   margin: 0 0 var(--space-3);
 }
+
+/* Reactions over the picture, who is ready and the 3-2-1 start (3700). */
+.moment-picture {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.moment-overlay {
+  position: absolute;
+  inset: 0;
+  /* Over the player's frame, under its volume and "join" buttons. */
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.moment-reaction {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: clamp(28px, 6cqw, 44px);
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 55%));
+  animation: moment-rise var(--fly, 3.6s) cubic-bezier(0.25, 0.6, 0.35, 1) both;
+}
+.moment-reaction small {
+  max-width: 120px;
+  overflow: hidden;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 62%);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes moment-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 20%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1.12);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + 14px), -480%) scale(1);
+  }
+}
+.moment-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+}
+.moment-countdown strong {
+  font-size: clamp(44px, 14vw, 128px);
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0 4px 28px rgb(0 0 0 / 60%);
+  animation: moment-count 0.32s ease-out;
+}
+@keyframes moment-count {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.moment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.moment-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.moment-buttons button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.moment-buttons button:hover {
+  background: var(--surface-elevated);
+}
+.moment-buttons button:active {
+  transform: scale(1.25);
+}
+.moment-buttons button:focus-visible,
+.moment-ready summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.moment-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.moment-ready {
+  position: relative;
+}
+.moment-ready summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.moment-ready summary::-webkit-details-marker {
+  display: none;
+}
+.moment-ready[open] summary,
+.moment-ready summary:hover {
+  background: var(--surface-elevated);
+  color: var(--foreground);
+}
+.moment-ready-list {
+  position: absolute;
+  right: 0;
+  z-index: 6;
+  width: min(280px, 80vw);
+  max-height: 260px;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 40%);
+}
+.moment-ready-list p {
+  margin: 0 0 var(--space-2);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.moment-ready-list ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.moment-ready-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.moment-ready-list li small {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.moment-ready-list li[data-ready="true"] small {
+  color: var(--accent);
+}
+.moment-notice {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+/* On a phone the chat comes right under this bar: the reactions stay on one
+   line that scrolls sideways, and the open list takes its own place instead
+   of lying over the chat. */
+@media (max-width: 1000px) {
+  .moment-buttons {
+    flex: 1 1 150px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .moment-buttons button {
+    flex: none;
+  }
+  .moment-ready-list {
+    position: static;
+    margin-top: var(--space-2);
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still seen for the same time, but standing still. */
+  .moment-reaction {
+    bottom: 12%;
+    transform: translateX(-50%);
+    animation: none;
+  }
+  .moment-countdown strong,
+  .moment-buttons button {
+    animation: none;
+    transition: none;
+  }
+}

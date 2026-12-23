@@ -32,6 +32,8 @@ export async function runRoomLifecycle() {
   if (run.error) throw Error("lifecycle_unavailable");
   const counts = (Array.isArray(run.data) ? run.data[0] : run.data) as
     { inactive?: number; deleted?: number } | undefined;
+  // Guests of the past (migration 3900); absent before it, never fatal.
+  await db.rpc("cleanup_guests");
   const queue = await db
     .from("room_storage_cleanup")
     .select("room_id")

@@ -41,15 +41,18 @@ export default async function Page({
       const self = id === user.id;
       // Your own page lists friends with time together; someone else's shows
       // only the time you two spent together.
-      const [media, friends, time] = await Promise.all([
+      const [media, friends, time, blocks] = await Promise.all([
         profileMediaState(client, id),
         self ? loadFriendsWithTime(client) : Promise.resolve(null),
         self ? Promise.resolve(null) : loadFriendTime(client),
+        // Answers only when migration 3800 (reports) is applied.
+        self ? Promise.resolve(null) : client.rpc("my_blocked_ids"),
       ]);
       profile = {
         ...shown,
         media,
         self,
+        reportId: blocks && !blocks.error ? id : undefined,
         friends,
         togetherSeconds: time ? (time[id] ?? null) : null,
       };

@@ -20,13 +20,15 @@ import {
   UserRound,
   Users,
   FileCheck2,
-  History,
+  Flag,
 } from "lucide-react";
 import { fandoms, type Category } from "@/lib/fandoms";
 import { fandomAsset } from "@/data/editorial";
 import type { CommunityFandom } from "@/lib/community-fandoms";
 import { useWorkspace } from "./workspace-provider";
 import { PageIntro, StatePanel } from "./page-design";
+import { ReportButton } from "./report-button";
+import type { OwnReport } from "@/lib/reports";
 import { FandomCard } from "./fandom-card";
 import { EditorialImage } from "./editorial-image";
 import {
@@ -116,42 +118,76 @@ export function FriendsPage() {
     </>
   );
 }
-export function ModerationPage() {
-  const { t } = useWorkspace();
+/** How reports work and what became of the viewer's own. */
+export function ModerationPage({
+  reports,
+  signedIn,
+}: {
+  /** Undefined before migration 3800. */
+  reports?: OwnReport[];
+  signedIn: boolean;
+}) {
+  const { t, locale } = useWorkspace();
   const d = t.design;
+  const s = t.safety;
   return (
     <>
       <PageIntro
         eyebrow={d.personalEyebrow}
         title={d.moderation}
-        description={d.moderationHint}
+        description={s.intro}
         motif="shield"
       />
       <div className="brand-duo">
-        <StatePanel
-          title={d.moderationLocked}
-          description={d.moderationLockedHint}
-          motif="shield"
-        >
-          <span className="brand-status">
-            <ShieldCheck size={14} />
-            {d.planned}
-          </span>
-          <Link href="/home" className="button button-secondary">
-            {t.returnHome}
-          </Link>
-        </StatePanel>
+        {signedIn && reports?.length ? (
+          <section className="brand-surface">
+            <h2 className="section-index">{s.mine}</h2>
+            <ul className="report-list">
+              {reports.map((report) => (
+                <li key={report.id}>
+                  <header>
+                    <strong>{s[`about_${report.target_type}`]}</strong>
+                    <span className="admin-badge">
+                      {s[`status_${report.status}`]}
+                    </span>
+                    <time dateTime={report.created_at}>
+                      {new Date(report.created_at).toLocaleDateString(locale)}
+                    </time>
+                  </header>
+                  <p>
+                    {report.name && <>{report.name} · </>}
+                    {s[`reason_${report.reason}`]}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <StatePanel
+            title={s.mine}
+            description={
+              !signedIn ? s.mineLogin : reports ? s.mineEmpty : s.mineOff
+            }
+            motif="shield"
+          >
+            {signedIn ? (
+              <Link href="/home" className="button button-secondary">
+                {t.returnHome}
+              </Link>
+            ) : (
+              <Link href="/login" className="button button-primary">
+                {t.network.login}
+              </Link>
+            )}
+          </StatePanel>
+        )}
         <aside className="brand-surface">
-          <p className="section-index">{d.moderation}</p>
+          <p className="section-index">{s.how}</p>
           <div className="brand-feature-list">
             {[
-              { title: d.reports, body: d.reportsHint, Icon: ShieldCheck },
-              {
-                title: d.submissions,
-                body: d.submissionsHint,
-                Icon: FileCheck2,
-              },
-              { title: d.audit, body: d.auditHint, Icon: History },
+              { title: s.how1, body: s.how1Hint, Icon: Flag },
+              { title: s.how2, body: s.how2Hint, Icon: ShieldCheck },
+              { title: s.how3, body: s.how3Hint, Icon: FileCheck2 },
             ].map(({ title, body, Icon }) => (
               <div key={title}>
                 <Icon size={19} />
@@ -238,6 +274,8 @@ export function FandomDetail({
   );
 }
 export type PublicProfile = {
+  /** Someone else's page: whom a report is about (migration 3800). */
+  reportId?: string;
   username: string;
   display_name: string;
   bio: string;
@@ -505,6 +543,18 @@ export function ProfilePage({
           {t.network.catalog}
           <ArrowUpRight size={16} />
         </Link>
+        {profile.reportId && (
+          <ReportButton
+            type="user"
+            target={profile.reportId}
+            name={`${profile.display_name} @${profile.username}`}
+            blockUser={profile.reportId}
+            className="button button-secondary"
+          >
+            <Flag size={15} />
+            {t.safety.report_user}
+          </ReportButton>
+        )}
       </div>
     </article>
   );

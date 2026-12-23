@@ -11,6 +11,7 @@ import {
 } from "@/lib/server/auth-actions";
 import { initialResult } from "@/lib/server/contracts";
 import { useWorkspace } from "./workspace-provider";
+import { disablePush } from "@/lib/platform/push";
 import {
   ArrowRight,
   Eye,
@@ -384,7 +385,12 @@ export function AccountAccess({
         {error ? (
           <>
             <p role="alert">{t.network.backendError}</p>
-            <form action={signOut}>
+            <form
+              action={async () => {
+                await disablePush();
+                await signOut();
+              }}
+            >
               <button className="button button-secondary">
                 {t.network.logout}
               </button>

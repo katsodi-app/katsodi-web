@@ -18,6 +18,7 @@ import { ExternalMedia, hostLabel } from "./external-media";
 import { adapterKind } from "@/lib/player-adapters";
 import { StreamPlayer } from "./stream-player";
 import { RoomLyrics } from "./room-lyrics";
+import { PictureOverlay } from "./room-moments";
 /** Shared-timeline inputs from a server room; absent in local drafts. */
 export type PlayerSync = {
   /** The room's stored source string, compared exactly by the server. */
@@ -33,6 +34,8 @@ export type PlayerSync = {
    * nothing is sent to or taken from the room; it starts on its own.
    */
   personal?: boolean;
+  /** The synced player has this source loaded and can start. */
+  onReady?: (source: string) => void;
 };
 export function RoomPlayer({
   url,
@@ -182,6 +185,7 @@ export function RoomPlayer({
             canControl={sync.canControl}
             onEnded={sync.onEnded}
             personal={sync.personal}
+            onReady={sync.onReady}
             clock={clock}
           />
         </ExternalMedia>
@@ -206,6 +210,7 @@ export function RoomPlayer({
                 })
               }
             />
+            <PictureOverlay />
           </div>
         </ExternalMedia>
       ) : resolution.kind === "stream" ? (
@@ -231,6 +236,7 @@ export function RoomPlayer({
               })
             }
           />
+          <PictureOverlay />
         </div>
       ) : (
         <div className="player-state" role="status">

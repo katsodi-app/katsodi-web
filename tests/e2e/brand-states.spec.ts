@@ -3,6 +3,7 @@ import { captureAll, skipCapture } from "./capture";
 import { musicTracks } from "../../src/lib/music";
 import { build } from "esbuild";
 import { chooseLanguage } from "./language";
+import { actionNames } from "./action-stubs";
 let bundle = "",
   styles: string[] = [];
 test.beforeAll(async ({ request }) => {
@@ -26,7 +27,8 @@ test.beforeAll(async ({ request }) => {
           builder.onLoad(
             { filter: /.*/, namespace: "test-navigation" },
             () => ({
-              contents: "export function useRouter(){return {refresh(){}}}",
+              contents:
+                "export function useRouter(){return {refresh(){}}} export function usePathname(){return '/home'}",
             }),
           );
           builder.onResolve({ filter: /^@hyperbeam\/web$/ }, () => ({
@@ -34,67 +36,22 @@ test.beforeAll(async ({ request }) => {
           }));
           builder.onResolve(
             {
-              filter:
-                /^@\/lib\/server\/(auth|room|browser|friend|progression|fandom|media)-actions$/,
+              filter: /^@\/lib\/server\/[a-z-]+-actions$/,
             },
             (args) => ({ path: args.path, namespace: "test-actions" }),
           );
-          builder.onLoad({ filter: /.*/, namespace: "test-actions" }, () => ({
-            contents: [
-              "updateRoomSource",
-              "updateRoomSite",
-              "setRoomMembersQueue",
-              "setRoomMusicMode",
-              "pingRoomOccupancy",
-              "setRoomPresence",
-              "setDemoAnnotations",
-              "requestDemo",
-              "decideDemo",
-              "pauseDemo",
-              "stopDemo",
-              "beatDemo",
-              "createNetworkRoom",
-              "joinNetworkRoom",
-              "sendMessage",
-              "sendSticker",
-              "createInvite",
-              "redeemInvite",
-              "moderateRoom",
-              "deleteMessage",
-              "revokeInvite",
-              "updatePlayback",
-              "addToQueue",
-              "removeFromQueue",
-              "playFromQueue",
-              "importToQueue",
-              "mixQueue",
-              "startSharedBrowser",
-              "endSharedBrowser",
-              "claimSharedBrowserControl",
-              "reportSharedBrowserUrl",
-              "pingRoomPresence",
-              "signIn",
-              "signUp",
-              "recoverPassword",
-              "resetPassword",
-              "saveProfile",
-              "signOut",
-              "resendConfirmation",
-              "sendFriendRequest",
-              "respondFriendRequest",
-              "cancelFriendRequest",
-              "changeFriendship",
-              "requestFandom",
-              "decideFandomRequest",
-              "previewMedia",
-            ]
-              .map(
-                // Each stub records its call so tests can check what was sent.
-                (name) =>
-                  `export async function ${name}(prev, form){(window.__actions ||= []).push([${JSON.stringify(name)}, form ? Object.fromEntries(form) : null]);return ${name === "sendFriendRequest" ? "{status:'success',code:'saved',friend:'sent'}" : "{status:'success',code:'saved'}"}}`,
-              )
-              .join("\n"),
-          }));
+          builder.onLoad(
+            { filter: /.*/, namespace: "test-actions" },
+            (args) => ({
+              contents: actionNames(args.path)
+                .map(
+                  // Each stub records its call so tests can check what was sent.
+                  (name) =>
+                    `export async function ${name}(prev, form){(window.__actions ||= []).push([${JSON.stringify(name)}, form ? Object.fromEntries(form) : null]);return ${name === "sendFriendRequest" ? "{status:'success',code:'saved',friend:'sent'}" : "{status:'success',code:'saved'}"}}`,
+                )
+                .join("\n"),
+            }),
+          );
           builder.onResolve({ filter: /^next\/link$/ }, () => ({
             path: "link",
             namespace: "test-link",
@@ -569,6 +526,45 @@ test("members request a fandom and follow each decision", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByLabel("Название фандома")).toHaveCount(0);
 });
+test("the administrator decides a report and lifts a suspension", async ({
+  page,
+}, info) => {
+  await open(page, "admin-reports");
+  const actions = () =>
+    page.evaluate(() => Reflect.get(window, "__actions") as unknown);
+  // An open report opens its section first.
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByText("Обидные слова")).toBeVisible();
+  await expect(panel.getByText("Жалоб: 2")).toBeVisible();
+  await expect(panel.getByText(/Грубит всем/)).toBeVisible();
+  // Nothing chosen dismisses; a measure turns the button into "apply".
+  await expect(
+    panel.getByRole("button", { name: "Отклонить жалобу" }),
+  ).toBeVisible();
+  await panel.getByLabel("Удалить сообщение").check();
+  await panel.getByLabel("Блокировка").selectOption("7");
+  await panel.getByLabel(/Причина/).fill("Оскорбления");
+  await page
+    .locator(".admin-panel")
+    .screenshot({ path: `.local/admin-reports-${info.project.name}.png` });
+  await panel.getByRole("button", { name: "Применить" }).click();
+  await expect.poll(actions).toContainEqual([
+    "decideReport",
+    {
+      report: "70000000-0000-4000-8000-000000000001",
+      remove: "1",
+      days: "7",
+      reason: "Оскорбления",
+    },
+  ]);
+  await panel.getByRole("button", { name: "Снять блокировку" }).click();
+  await expect
+    .poll(actions)
+    .toContainEqual([
+      "liftSuspension",
+      { user: "10000000-0000-4000-8000-000000000031" },
+    ]);
+});
 test("the admin panel shows accounts, fandoms, requests and decides them", async ({
   page,
 }, info) => {
@@ -636,6 +632,10 @@ for (const mode of [
   "create",
   "fandom-request",
   "admin",
+  "events",
+  "event",
+  "event-new",
+  "notices",
 ])
   test(`signed-in screen ${mode} passes automated WCAG 2.1 AA checks`, async ({
     page,
@@ -656,6 +656,169 @@ for (const mode of [
     }));
     expect(violations, JSON.stringify(violations, null, 2)).toEqual([]);
   });
+
+/** The actions the page called, with the forms it sent. */
+const sentActions = (page: Page) =>
+  page.evaluate(
+    () =>
+      ((window as never as { __actions?: [string, Record<string, string>][] })
+        .__actions ?? []),
+  );
+const fits = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test("events: say you are coming, own plans apart from others", async ({
+  page,
+}, info) => {
+  await open(page, "events");
+  const mine = page.locator(".event-section").filter({ hasText: "Мои планы" });
+  await expect(mine.getByRole("link")).toHaveText("Слушаем новый альбом");
+  const other = page.locator(".event-section").filter({ hasText: "Скоро" });
+  await expect(other).toContainText("Зовёт Луна");
+  await expect(other).toContainText("Придут: 7");
+  await expect(other).toContainText("через 20 минут");
+  await other.getByRole("button", { name: "Я приду" }).click();
+  await expect
+    .poll(async () => (await sentActions(page)).at(-1))
+    .toEqual([
+      "setAttendance",
+      { event: "80000000-0000-4000-8000-000000000001", going: "true" },
+    ]);
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({
+    path: `.local/events-${info.project.name}.png`,
+    fullPage: true,
+  });
+});
+test("planning an evening sends the time of this device as an exact moment", async ({
+  page,
+}, info) => {
+  await open(page, "event-new");
+  await page.getByLabel("Название вечера").fill("Марафон");
+  const { local, exact } = await page.evaluate(() => {
+    const at = new Date(Date.now() + 26 * 3600000);
+    at.setSeconds(0, 0);
+    return {
+      local: new Date(at.getTime() - at.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16),
+      exact: at.toISOString(),
+    };
+  });
+  await page.getByLabel("Когда").fill(local);
+  await page.getByLabel("Кто увидит").selectOption("link");
+  await page.getByRole("button", { name: "Запланировать" }).click();
+  await expect
+    .poll(async () => (await sentActions(page)).at(-1))
+    .toEqual([
+      "createEvent",
+      expect.objectContaining({
+        title: "Марафон",
+        starts_at: exact,
+        visibility: "link",
+        format: "video",
+        fandom_id: "",
+      }),
+    ]);
+  // Nothing typed is lost when the answer is an error.
+  await expect(page.getByLabel("Название вечера")).toHaveValue("Марафон");
+  expect(await fits(page)).toBe(true);
+  await page.screenshot({
+    path: `.local/event-new-${info.project.name}.png`,
+    fullPage: true,
+  });
+});
+test("the host opens the room near the start and may change or cancel", async ({
+  page,
+}, info) => {
+  await open(page, "event");
+  await page.getByRole("button", { name: "Изменить" }).click();
+  await expect(page.getByLabel("Название вечера")).toHaveValue(
+    "Слушаем новый альбом",
+  );
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await page.getByRole("button", { name: "Отменить вечер" }).click();
+  expect(await sentActions(page)).toEqual([]);
+  await page.screenshot({
+    path: `.local/event-${info.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Открыть комнату" }).click();
+  await expect
+    .poll(async () => (await sentActions(page)).at(-1)?.[0])
+    .toBe("openEvent");
+  expect(await fits(page)).toBe(true);
+});
+test("a visitor goes to the open public room or logs in", async ({ page }) => {
+  await open(page, "event-visitor");
+  await expect(
+    page.getByRole("link", { name: "Зайти в комнату" }),
+  ).toHaveAttribute("href", "/room/80000000-0000-4000-8000-000000000003");
+  await expect(page.getByRole("link", { name: "Войти" })).toHaveAttribute(
+    "href",
+    "/login?next=/events/80000000-0000-4000-8000-000000000001",
+  );
+  await expect(page.getByRole("button", { name: "Я приду" })).toHaveCount(0);
+});
+test("notifications: read on opening, an invitation answered in place", async ({
+  page,
+}, info) => {
+  await open(page, "notices");
+  await expect(page.getByText("Луна зовёт тебя")).toBeVisible();
+  await expect
+    .poll(async () => (await sentActions(page)).map(([name]) => name))
+    .toContain("markNoticesRead");
+  await page.screenshot({
+    path: `.local/notices-${info.project.name}.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Зайти" }).click();
+  await expect
+    .poll(async () => (await sentActions(page)).at(-1))
+    .toEqual([
+      "answerInvitation",
+      { invite: "80000000-0000-4000-8000-000000000013", accept: "true" },
+    ]);
+  expect(await fits(page)).toBe(true);
+});
+test("the bell counts new notices and shows the one that just came", async ({
+  page,
+}, info) => {
+  await page.route("**/api/account/notices", (r) =>
+    r.fulfill({
+      json: {
+        unread: 2,
+        pushKey: null,
+        items: [
+          {
+            id: "80000000-0000-4000-8000-000000000021",
+            kind: "event_open",
+            data: {
+              event_id: "80000000-0000-4000-8000-000000000001",
+              title: "Аркейн",
+            },
+            created_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + 3600000).toISOString(),
+            read: false,
+          },
+        ],
+      },
+    }),
+  );
+  await open(page, "bell");
+  await expect(
+    page.getByRole("link", { name: "Уведомления: новых 2" }),
+  ).toBeVisible();
+  const popup = page.locator(".notice-popup");
+  await expect(popup).toContainText("«Аркейн»: заходи, тебя ждут");
+  await expect(popup.getByRole("link", { name: "Открыть" })).toHaveAttribute(
+    "href",
+    "/events/80000000-0000-4000-8000-000000000001",
+  );
+  await page.screenshot({ path: `.local/bell-${info.project.name}.png` });
+  await popup.getByRole("button", { name: "Закрыть" }).click();
+  await expect(popup).toHaveCount(0);
+});
 
 // Redesign before/after screenshots of signed-in screens (Task 1); skipped
 // unless CAPTURE_DIR is set.

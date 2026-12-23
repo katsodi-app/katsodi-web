@@ -1,6 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { bearerToken } from "./actor";
 import { supabaseConfig } from "./config";
@@ -76,6 +76,18 @@ export async function currentViewer() {
 }
 
 export async function currentAccount() {
+  return caller((user) => !!user.email_confirmed_at);
+}
+
+/**
+ * The same, and also a guest: an anonymous Supabase user (migration 3900).
+ * Only for what a guest may do in a room; the database checks it again.
+ */
+export async function currentActor() {
+  return caller((user) => !!user.email_confirmed_at || !!user.is_anonymous);
+}
+
+async function caller(admits: (user: User) => boolean) {
   const client = await serverSupabase();
   if (!client) return { configured: false as const, user: null, client: null };
   try {
@@ -84,7 +96,7 @@ export async function currentAccount() {
     const { data, error } = token
       ? await client.auth.getUser(token)
       : await client.auth.getUser();
-    if (error || !data.user?.email_confirmed_at)
+    if (error || !data.user || !admits(data.user))
       return { configured: true as const, user: null, client };
     return { configured: true as const, user: data.user, client };
   } catch {

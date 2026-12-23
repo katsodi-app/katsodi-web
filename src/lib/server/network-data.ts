@@ -5,6 +5,8 @@ import { deleteBrowserSession, hyperbeamKey, safeEmbedUrl } from "./hyperbeam";
 import { voiceConfig } from "./voice";
 import { demoCurrent, demoRecord, type RoomDemo } from "@/lib/demo";
 export type { RoomDemo } from "@/lib/demo";
+import { readMoments } from "./room-moments";
+import type { RoomMoments } from "@/lib/room-moments";
 import { playbackSchema, syncSource, type PlaybackState } from "@/lib/playback";
 export const networkRoomRecord = z.object({
   id: z.guid(),
@@ -26,6 +28,8 @@ export const networkRoomRecord = z.object({
   music_mode: z.enum(["synced", "own"]).optional(),
   // Music rooms: members add and play tracks unless hosts close it (migration 3500).
   members_queue: z.boolean().optional(),
+  // People without an account (migration 3900); null: private rooms admit them.
+  guests_allowed: z.boolean().nullable().optional(),
 });
 const memberRecord = z.object({
   user_id: z.string(),
@@ -74,6 +78,8 @@ const profileRecord = z.object({
   media_updated_at: z.string().nullable().optional(),
   /** A Katsodi bot (migration 2500): clients mark it and count it apart. */
   is_bot: z.boolean().optional(),
+  /** Joined without an account (migration 3900). */
+  is_guest: z.boolean().optional(),
 });
 /** A bot in the room now: its fandom bot or a visiting guest (migration 2500). */
 const roomBotRecord = z.object({
@@ -92,6 +98,14 @@ async function roomBots(
   if (result.error) return [];
   const parsed = z.array(roomBotRecord).safeParse(result.data);
   return parsed.success ? parsed.data.slice(0, 20) : [];
+}
+/** The caller's blocks; undefined before migration 3800, which also brings reports. */
+async function blockedIds(
+  client: NonNullable<Awaited<ReturnType<typeof currentViewer>>["client"]>,
+): Promise<string[] | undefined> {
+  const result = await client.rpc("my_blocked_ids");
+  const parsed = z.array(z.string()).safeParse(result.data);
+  return !result.error && parsed.success ? parsed.data : undefined;
 }
 export const inviteRecord = z.object({
   id: z.string(),
@@ -121,6 +135,8 @@ export type RoomSnapshot = {
   /** Present only in a delta response: the ordered ids of the current window. */
   messageIds?: string[];
   profiles: z.infer<typeof profileRecord>[];
+  /** Whom the viewer has blocked; absent before migration 3800 (reports). */
+  blocked?: string[];
   /** Bots in the room now (fandom rooms); absent before migration 2500. */
   bots?: RoomBot[];
   invites: InviteMeta[];
@@ -147,6 +163,8 @@ export type RoomSnapshot = {
    * migration is absent; null when there is no current request or demo.
    */
   demo?: RoomDemo | null;
+  /** Reactions, readiness and the countdown; undefined before migration 3700. */
+  moments?: RoomMoments;
 };
 export const roomSiteRecord = z.object({
   url: z.string().url(),
@@ -322,8 +340,18 @@ export async function roomSnapshot(
   const members = z
     .array(memberRecord)
     .parse(presentMembers(memberships, userId));
-  const [chat, profilesResult, playback, queue, browser, site, demo, bots] =
-    await Promise.all([
+  const [
+    chat,
+    profilesResult,
+    playback,
+    queue,
+    browser,
+    site,
+    demo,
+    bots,
+    moments,
+    blocked,
+  ] = await Promise.all([
       roomMessages(client, id, after),
       client
         .from("profiles")
@@ -338,6 +366,8 @@ export async function roomSnapshot(
       roomSite(client, id),
       roomDemo(client, id),
       roomBots(client, id),
+      readMoments(client, id),
+      blockedIds(client),
     ]);
   if (profilesResult.error) throw new Error("room_unavailable");
   // Bots who wrote in the chat window (guests may have left since): their
@@ -389,5 +419,7 @@ export async function roomSnapshot(
     ...(browser !== undefined ? { browser } : {}),
     ...(site !== undefined ? { site } : {}),
     ...(demo !== undefined ? { demo } : {}),
+    ...(moments !== undefined ? { moments } : {}),
+    ...(blocked !== undefined ? { blocked } : {}),
   };
 }

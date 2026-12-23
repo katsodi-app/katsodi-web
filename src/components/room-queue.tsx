@@ -168,7 +168,10 @@ export function RoomQueue({
   onUseBrowser,
   own,
   membersQueue = true,
+  guest = false,
 }: {
+  /** The viewer has no account: sees the queue, adds nothing. */
+  guest?: boolean;
   /** Set in a music room where everyone plays for themselves. */
   own?: OwnMusic;
   /** A music room's members add and play tracks (false: hosts only, migration 3500). */
@@ -191,7 +194,7 @@ export function RoomQueue({
   // In music rooms every member may add and switch tracks (migration 2200)
   // unless the hosts keep that to themselves (3500).
   const canSwitch = canHost || (music && membersQueue);
-  const canAdd = canHost || !music || membersQueue;
+  const canAdd = !guest && (canHost || !music || membersQueue);
   const [added, add, adding] = useActionState(addToQueue, initialResult);
   const [imported, importLink, importing] = useActionState(
     importToQueue,
@@ -226,7 +229,11 @@ export function RoomQueue({
     <div className="room-queue">
       {!canAdd && (
         <p className="form-hint members-queue-closed" role="note">
-          {own ? n.membersQueueClosedOwn : n.membersQueueClosed}
+          {guest
+            ? t.guests.queue
+            : own
+              ? n.membersQueueClosedOwn
+              : n.membersQueueClosed}
         </p>
       )}
       {music && canAdd && (

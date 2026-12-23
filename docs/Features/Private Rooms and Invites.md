@@ -46,3 +46,5 @@ Unavailable/planned; после реализации loading/success/error/offli
 - [[docs/Roadmap]]
 
 Подготовленная серверная реализация: [[docs/Features/Room Invitations]] и [[docs/Features/Server Rooms]]. Облако пока не подключено.
+
+Гости без аккаунта входят в приватную комнату по приглашению: [[docs/Features/Guest Access]].

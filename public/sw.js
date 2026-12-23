@@ -9,6 +9,9 @@
  *   through the browser's normal HTTP cache, so pages, payloads and chunks of
  *   different deployments are never mixed by this worker.
  *
+ * - It shows the notifications the server sends to this browser (migration
+ *   4000), when the person turned them on in Settings, and opens their page.
+ *
  * Updates: there is no skipWaiting() and no clients.claim(). A new version
  * waits until every Katsodi tab and window is closed, so it never takes over
  * during a call, a screen share or an unsent form.
@@ -46,6 +49,38 @@ self.addEventListener("activate", (event) => {
             .map((key) => caches.delete(key)),
         ),
       ),
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try {
+    notice = event.data.json();
+  } catch {
+    /* Shown without its text: the browser requires a notification. */
+  }
+  event.waitUntil(
+    self.registration.showNotification(notice.title || "Katsodi", {
+      body: notice.body || "",
+      tag: notice.tag || "katsodi",
+      icon: "/icons/icon-192.png",
+      data: { url: notice.url || "/notifications" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windows) => {
+        // Never navigates an open tab away: a call or a film may be in it.
+        const open = windows.find((client) => client.url === url.href);
+        return open ? open.focus() : self.clients.openWindow(url.href);
+      }),
   );
 });
 

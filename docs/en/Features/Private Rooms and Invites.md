@@ -58,3 +58,5 @@ Implementation is scheduled for a later phase; it has not been accepted or teste
 - [[docs/en/Roadmap]]
 
 Prepared server implementation: [[docs/en/Features/Room Invitations]] and [[docs/en/Features/Server Rooms]]. The cloud is not connected yet.
+
+Guests without an account enter a private room by invitation: [[docs/en/Features/Guest Access]].

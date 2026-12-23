@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Bell,
   Database,
   Download,
   Gauge,
@@ -16,6 +17,7 @@ import { PageIntro } from "./page-design";
 import {
   InstallSettings,
   PerformanceSettings,
+  PushSettings,
   SyncLogSettings,
 } from "./platform-settings";
 
@@ -47,6 +49,10 @@ export function SettingsScreen() {
             <Download size={17} />
             {t.platform.installTitle}
           </a>
+          <a href="#notifications">
+            <Bell size={17} />
+            {t.notices.push}
+          </a>
           <a href="#local-storage">
             <Database size={17} />
             {t.storage}
@@ -70,6 +76,7 @@ export function SettingsScreen() {
             </section>
             <PerformanceSettings />
             <InstallSettings />
+            <PushSettings />
             <SyncLogSettings />
             <section id="local-storage" className="settings-danger">
               <div>

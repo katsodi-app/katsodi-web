@@ -2,7 +2,15 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
-import { Check, Music, ShieldCheck, Sparkles, Users, X } from "lucide-react";
+import {
+  Check,
+  Flag,
+  Music,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
 import { decideFandomRequest } from "@/lib/server/fandom-actions";
 import { initialResult } from "@/lib/server/contracts";
 import { fandoms } from "@/lib/fandoms";
@@ -10,6 +18,7 @@ import { musicTracks, spotifyUrl } from "@/lib/music";
 import type { AdminState } from "@/lib/server/community-fandoms";
 import type { FandomRequest } from "@/lib/community-fandoms";
 import { ActionStatus } from "./account-forms";
+import { AdminReports } from "./admin-reports";
 import { RequestStatus } from "./fandom-request";
 import { PageIntro } from "./page-design";
 import { useWorkspace } from "./workspace-provider";
@@ -73,6 +82,8 @@ export function AdminPanel({ state }: { state: AdminState }) {
       month: "short",
       year: "numeric",
     });
+  const openReports =
+    state.moderation?.reports.filter((r) => r.status === "open").length ?? 0;
   const pending = state.requests.filter((r) => r.status === "pending");
   const requests = filter === "pending" ? pending : state.requests;
   const allFandoms = [
@@ -89,7 +100,9 @@ export function AdminPanel({ state }: { state: AdminState }) {
       />
       <Tabs.Root
         className="admin-panel"
-        defaultValue={pending.length ? "requests" : "accounts"}
+        defaultValue={
+          openReports ? "reports" : pending.length ? "requests" : "accounts"
+        }
       >
         <Tabs.List className="admin-tabs" aria-label={a.sections}>
           <Tabs.Trigger value="accounts">
@@ -111,6 +124,17 @@ export function AdminPanel({ state }: { state: AdminState }) {
               </span>
             )}
           </Tabs.Trigger>
+          {state.moderation && (
+            <Tabs.Trigger value="reports">
+              <Flag size={16} />
+              {t.safety.reports}
+              {openReports > 0 && (
+                <span className="admin-count admin-count-alert">
+                  {openReports}
+                </span>
+              )}
+            </Tabs.Trigger>
+          )}
           <Tabs.Trigger value="music">
             <Music size={16} />
             {a.music}
@@ -236,6 +260,12 @@ export function AdminPanel({ state }: { state: AdminState }) {
             <p>{filter === "pending" ? a.noPending : a.noRequests}</p>
           )}
         </Tabs.Content>
+
+        {state.moderation && (
+          <Tabs.Content value="reports" className="brand-surface admin-section">
+            <AdminReports state={state.moderation} />
+          </Tabs.Content>
+        )}
 
         <Tabs.Content value="music" className="brand-surface admin-section">
           <p className="form-hint">{a.musicIntro}</p>

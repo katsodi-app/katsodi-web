@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
-import { currentAccount } from "@/lib/supabase/server";
+import { currentActor } from "@/lib/supabase/server";
+import { guestEntryReady } from "@/lib/server/guest-entry";
 import { JoinInvitation } from "@/components/network-rooms";
 export const metadata: Metadata = pageMetadata({
   path: "/join",
@@ -8,6 +9,12 @@ export const metadata: Metadata = pageMetadata({
   index: false,
 });
 export default async function Page() {
-  const { configured, user } = await currentAccount();
-  return <JoinInvitation configured={configured} signedIn={!!user} />;
+  const { configured, user } = await currentActor();
+  return (
+    <JoinInvitation
+      configured={configured}
+      signedIn={!!user}
+      guests={configured && !user && (await guestEntryReady())}
+    />
+  );
 }

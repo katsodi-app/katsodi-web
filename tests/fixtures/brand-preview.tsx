@@ -10,9 +10,83 @@ import { ProfilePage } from "../../src/components/community-pages";
 import { FriendsWorkspace } from "../../src/components/friends-workspace";
 import { FandomRequestPage } from "../../src/components/fandom-request";
 import { AdminPanel } from "../../src/components/admin-panel";
+import { EventPage, EventsPage, NewEventPage } from "../../src/components/events";
+import { NoticeBell, NoticesPage } from "../../src/components/notices";
+import type { RoomEvent } from "../../src/lib/events";
+import type { ModerationState } from "../../src/lib/reports";
 
 // Fixed once at load, so re-renders do not move the countdown.
+const moderation: ModerationState = {
+  reports: [
+    {
+      id: "70000000-0000-4000-8000-000000000001",
+      target_type: "message",
+      target_id: "70000000-0000-4000-8000-000000000011",
+      target_user: "10000000-0000-4000-8000-000000000021",
+      room_id: "70000000-0000-4000-8000-000000000021",
+      reason: "abuse",
+      note: "Грубит всем",
+      content: { text: "Обидные слова", kind: "text", room: "Вечер кино" },
+      has_image: false,
+      status: "open",
+      created_at: "2026-12-22T10:00:00Z",
+      reporter_username: "katsodi",
+      target_username: "luna",
+      target_name: "Луна",
+      suspended: false,
+      same: 2,
+    },
+  ],
+  suspensions: [
+    {
+      user_id: "10000000-0000-4000-8000-000000000031",
+      username: "spammer",
+      display_name: "Спамер",
+      until: null,
+      reason: "Реклама",
+    },
+  ],
+  log: [
+    {
+      id: 1,
+      action: "suspend",
+      actor: "katsodi",
+      target_name: "spammer",
+      detail: "forever: Реклама",
+      created_at: "2026-12-21T10:00:00Z",
+    },
+  ],
+};
 const loadedAt = Date.now();
+const evening: RoomEvent = {
+  id: "80000000-0000-4000-8000-000000000001",
+  title: "Премьера «Аркейна»",
+  description: "Смотрим первые три серии",
+  format: "video",
+  visibility: "public",
+  fandom_id: "cinema-6",
+  url: "",
+  starts_at: new Date(loadedAt + 20 * 60000).toISOString(),
+  cancelled: false,
+  opened: false,
+  room_open: false,
+  public_room: null,
+  host_name: "Луна",
+  host_id: null,
+  mine: false,
+  going: false,
+  count: 7,
+};
+const ownEvening: RoomEvent = {
+  ...evening,
+  id: "80000000-0000-4000-8000-000000000002",
+  title: "Слушаем новый альбом",
+  format: "music",
+  visibility: "link",
+  mine: true,
+  going: true,
+  count: 3,
+};
 const lifecycleTimes = {
   empty: new Date(loadedAt - 12 * 60000).toISOString(),
   inactive: new Date(loadedAt - 2 * 60000).toISOString(),
@@ -77,7 +151,51 @@ function Content() {
           <LanguagePicker />
         </header>
         <main style={{ maxWidth: 1300 }}>
-          {mode === "create" ? (
+          {mode === "events" ? (
+            <EventsPage events={[evening, ownEvening]} signedIn />
+          ) : mode === "event-new" ? (
+            <NewEventPage available signedIn />
+          ) : mode === "event" ? (
+            <EventPage event={ownEvening} signedIn />
+          ) : mode === "event-visitor" ? (
+            <EventPage
+              event={{
+                ...evening,
+                opened: true,
+                room_open: true,
+                public_room: "80000000-0000-4000-8000-000000000003",
+              }}
+              signedIn={false}
+            />
+          ) : mode === "bell" ? (
+            <NoticeBell />
+          ) : mode === "notices" ? (
+            <NoticesPage
+              signedIn
+              items={[
+                {
+                  id: "80000000-0000-4000-8000-000000000011",
+                  kind: "event_soon",
+                  data: { event_id: evening.id, title: evening.title },
+                  created_at: new Date(loadedAt - 60000).toISOString(),
+                  expires_at: evening.starts_at,
+                  read: false,
+                },
+                {
+                  id: "80000000-0000-4000-8000-000000000012",
+                  kind: "room_invite",
+                  data: {
+                    invite_id: "80000000-0000-4000-8000-000000000013",
+                    from_name: "Луна",
+                    room_name: "Кино",
+                  },
+                  created_at: new Date(loadedAt).toISOString(),
+                  expires_at: evening.starts_at,
+                  read: false,
+                },
+              ]}
+            />
+          ) : mode === "create" ? (
             <NetworkCreate configured signedIn />
           ) : mode === "catalog-lifecycle" ? (
             <NetworkCatalog
@@ -121,7 +239,7 @@ function Content() {
             />
           ) : mode === "fandom-request-signed-out" ? (
             <FandomRequestPage state={{ status: "signed-out" }} />
-          ) : mode === "admin" ? (
+          ) : mode === "admin" || mode === "admin-reports" ? (
             <AdminPanel
               state={{
                 accounts: [
@@ -145,6 +263,7 @@ function Content() {
                   },
                 ],
                 requests,
+                moderation: mode === "admin-reports" ? moderation : undefined,
                 followers: { "cinema-6": 3, "community-0123456789": 1 },
                 community: [
                   {

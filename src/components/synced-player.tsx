@@ -25,6 +25,7 @@ import {
 } from "@/lib/player-adapters";
 import { useWorkspace } from "./workspace-provider";
 import { KIcon } from "./icons/k-icon";
+import { PictureOverlay } from "./room-moments";
 import { STREAM_PAGE } from "@/lib/stream-page";
 import { seconds, syncLog, syncLogSample } from "@/lib/sync-log";
 
@@ -58,6 +59,7 @@ export function SyncedPlayer({
   onEnded,
   personal = false,
   clock,
+  onReady,
 }: {
   kind: SyncKind;
   /** The embed URL (for YouTube, built here with the API enabled). */
@@ -78,6 +80,8 @@ export function SyncedPlayer({
   personal?: boolean;
   /** Set to a reader of the player's position while it is ready (lyrics follow it). */
   clock?: RefObject<(() => Promise<number>) | null>;
+  /** The player has this source loaded (the room shows who is ready). */
+  onReady?: (source: string) => void;
 }) {
   const { t } = useWorkspace();
   const p = t.player;
@@ -136,6 +140,9 @@ export function SyncedPlayer({
     return () => window.clearTimeout(timer);
   }, [ready, loadKey]);
   const slow = !ready && slowFor === loadKey;
+  useEffect(() => {
+    if (ready && !personal) onReady?.(roomUrl);
+  }, [ready, personal, roomUrl, onReady]);
   // Latest props for handlers registered once.
   const latest = useRef({
     playback,
@@ -497,6 +504,7 @@ export function SyncedPlayer({
               sandbox="allow-scripts allow-same-origin allow-presentation"
             />
           ))}
+        <PictureOverlay />
         {canVolume && (
           <PlayerVolume
             labels={p}

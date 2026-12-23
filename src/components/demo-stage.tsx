@@ -58,6 +58,7 @@ import {
 import { ActionStatus } from "./account-forms";
 import { DemoOverlay, type AnnotationTool, type Pointer } from "./demo-overlay";
 import { useWorkspace } from "./workspace-provider";
+import { PictureOverlay } from "./room-moments";
 import { ExternalMedia, hostLabel } from "./external-media";
 import { useRoomTabCapture, useRoomFullscreen } from "./room-fullscreen";
 import { useStageWithChat } from "./room-layout";
@@ -837,6 +838,9 @@ export function DemoStage({
               </div>
             </div>
           )}
+          {/* Not over the frame this tab is capturing: viewers would get the
+              presenter's reactions inside the picture and their own on top. */}
+          {!(presenter && captureMode === "in-app") && <PictureOverlay />}
           {demo.status === "paused" && (
             <p className="demo-paused" role="status">
               <CirclePause size={18} />

@@ -22,6 +22,7 @@ import {
   type ProfileMediaState,
 } from "./profile-media-editor";
 import { useWorkspace } from "./workspace-provider";
+import { disablePush } from "@/lib/platform/push";
 import { ActionStatus } from "./action-status";
 import { PageIntro } from "./page-design";
 
@@ -297,7 +298,12 @@ export function ProfileForm({
               <h2>{s.session}</h2>
               <p>{s.sessionHint}</p>
             </div>
-            <form action={signOut}>
+            <form
+              action={async () => {
+                await disablePush();
+                await signOut();
+              }}
+            >
               <button className="button button-secondary">
                 <LogOut size={17} />
                 {n.logout}

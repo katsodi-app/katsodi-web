@@ -137,3 +137,13 @@ Apply supabase/migrations/20261104001500_progression.sql once after foundation a
 ## Addendum: quiet presence signals
 
 Run `supabase/migrations/20261209003300_quiet_presence_signal.sql` once after the room signals (1000); it works with or without presence (3100). It splits the signal trigger on `room_members`: refreshing the presence mark with the occupancy ping (every 30 s) no longer wakes everyone in the room; a signal goes out on entering, leaving, or a role or status change. This is the main Vercel function CPU saving for rooms with several people. Without it everything works, but every ping makes everyone in the room re-read it — [[docs/en/Features/Room Chat]].
+
+## Addendum: reactions, reports, guests and events
+
+Run once each, in order, from `supabase/migrations/`: `20261223003700_room_moments.sql`, `20261223003800_reports_moderation.sql`, `20261223003900_guests.sql`, `20261223004000_events_notifications.sql`. All earlier ones have to be applied first, 3400 and 3600 included. Without them the site works as before and the new features are absent.
+
+- Guests: Authentication → turn on "Allow anonymous sign-ins" and raise the hourly limit on anonymous sign-ins: the site creates them from one IP.
+- Push: `npm run push:keys` makes the keys in `.env.local`; set the same `WEB_PUSH_*` on the server. New keys end the existing subscriptions.
+- `/api/internal/rooms-lifecycle` makes reminders, sends push and deletes old guests; the scheduler has to call it every 30–60 seconds.
+
+Notes: [[docs/en/Features/Room Moments]], [[docs/en/Features/Moderation]], [[docs/en/Features/Guest Access]], [[docs/en/Features/Events and Notifications]].

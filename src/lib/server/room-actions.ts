@@ -2,7 +2,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { currentAccount } from "@/lib/supabase/server";
+import { currentAccount, currentActor } from "@/lib/supabase/server";
 import { isStickerId, CHAT_IMAGE_BUCKET } from "@/lib/chat-media";
 import { embedCodeSource, inspectSource } from "@/lib/providers";
 import { playbackSchema, syncSource } from "@/lib/playback";
@@ -45,7 +45,7 @@ export async function pingRoomOccupancy(
 ): Promise<ActionResult> {
   const id = uuid.safeParse(form.get("room"));
   if (!id.success) return { status: "error", code: "invalid" };
-  const { client, user } = await currentAccount();
+  const { client, user } = await currentActor();
   if (!client || !user) return { status: "error", code: "auth" };
   const { error } = await client.rpc("room_occupancy_ping", {
     p_room: id.data,
@@ -65,7 +65,7 @@ export async function setRoomPresence(
 ): Promise<ActionResult> {
   const id = uuid.safeParse(form.get("room"));
   if (!id.success) return { status: "error", code: "invalid" };
-  const { client, user } = await currentAccount();
+  const { client, user } = await currentActor();
   if (!client || !user) return { status: "error", code: "auth" };
   const name =
     form.get("present") === "false" ? "room_leave_presence" : "room_enter";
@@ -240,9 +240,12 @@ export async function addToQueue(
     raw = form.get("url");
   // Pasted text works too: the link in it, short links opened (music-link-resolve).
   const url =
-    typeof raw === "string" && raw.length <= 4096 ? await canonicalMusicLink(raw) : null;
+    typeof raw === "string" && raw.length <= 4096
+      ? await canonicalMusicLink(raw)
+      : null;
   const source = url ? inspectSource(url) : null;
-  if (!room.success || !url || !source) return { status: "error", code: "invalid" };
+  if (!room.success || !url || !source)
+    return { status: "error", code: "invalid" };
   return mutate("add_room_queue", {
     p_room: room.data,
     p_url: url,
@@ -284,7 +287,9 @@ export async function importToQueue(
   const room = uuid.safeParse(form.get("room")),
     raw = form.get("url");
   const url =
-    typeof raw === "string" && raw.length <= 4096 ? await canonicalMusicLink(raw) : null;
+    typeof raw === "string" && raw.length <= 4096
+      ? await canonicalMusicLink(raw)
+      : null;
   if (!room.success || !url || url.length > 2048)
     return { status: "error", code: "invalid" };
   const { client, user } = await currentAccount();
@@ -354,22 +359,35 @@ export async function importToQueue(
  * links themselves). Every link must be a single track Katsodi plays; the
  * database keeps what fits in the queue and limits how often.
  */
-export async function addManyToQueue(roomId: string, links: unknown): Promise<ActionResult> {
+export async function addManyToQueue(
+  roomId: string,
+  links: unknown,
+): Promise<ActionResult> {
   const room = uuid.safeParse(roomId);
-  if (!room.success || !Array.isArray(links) || links.length === 0 || links.length > IMPORT_LIMIT)
+  if (
+    !room.success ||
+    !Array.isArray(links) ||
+    links.length === 0 ||
+    links.length > IMPORT_LIMIT
+  )
     return { status: "error", code: "invalid" };
   const urls: string[] = [];
   for (const raw of links) {
-    if (typeof raw !== "string" || raw.length > 2048) return { status: "error", code: "invalid" };
+    if (typeof raw !== "string" || raw.length > 2048)
+      return { status: "error", code: "invalid" };
     const link = classifyLink(raw);
-    if (!link || link.kind !== "single" || !inspectSource(raw)) return { status: "error", code: "invalid" };
+    if (!link || link.kind !== "single" || !inspectSource(raw))
+      return { status: "error", code: "invalid" };
     urls.push(raw.trim());
   }
   const { client, user } = await currentAccount();
   if (!client) return { status: "error", code: "unconfigured" };
   if (!user) return { status: "error", code: "auth" };
   try {
-    const { data, error } = await client.rpc("add_room_queue_many", { p_room: room.data, p_urls: urls });
+    const { data, error } = await client.rpc("add_room_queue_many", {
+      p_room: room.data,
+      p_urls: urls,
+    });
     if (error)
       return {
         status: "error",
@@ -400,8 +418,19 @@ export async function mixQueue(
   if (!room.success) return { status: "error", code: "invalid" };
   return mutate("mix_room_queue", { p_room: room.data });
 }
+/** What a guest may also do (migration 3900); all else needs an account. */
+const guestActions = new Set([
+  "join_room",
+  "send_room_message",
+  "send_room_reply",
+  "send_room_sticker",
+  "moderate_room",
+  "delete_room_message",
+]);
 async function mutate(name: string, args: RpcArgs): Promise<ActionResult> {
-  const { client, user } = await currentAccount();
+  const { client, user } = await (guestActions.has(name)
+    ? currentActor()
+    : currentAccount());
   if (!client) return { status: "error", code: "unconfigured" };
   if (!user) return { status: "error", code: "auth" };
   try {
@@ -414,13 +443,21 @@ async function mutate(name: string, args: RpcArgs): Promise<ActionResult> {
             ? "mediaUnavailable"
             : error.message.includes("slow_down")
               ? "rateLimit"
-              : error.message.includes("queue_full")
-                ? "queueFull"
-                : error.message.includes("demo_busy")
-                  ? "demoBusy"
-                  : error.message.includes("demo_unavailable")
-                    ? "demoUnavailable"
-                    : "failed",
+              : error.message.includes("guest_links")
+                ? "guestLinks"
+                : error.message.includes("guests_closed")
+                  ? "guestsClosed"
+                  : error.message.includes("guests_full")
+                    ? "guestsFull"
+                    : error.message.includes("account_suspended")
+                      ? "suspended"
+                      : error.message.includes("queue_full")
+                        ? "queueFull"
+                        : error.message.includes("demo_busy")
+                          ? "demoBusy"
+                          : error.message.includes("demo_unavailable")
+                            ? "demoUnavailable"
+                            : "failed",
       };
     return { status: "success", code: "saved" };
   } catch {
@@ -598,7 +635,7 @@ export async function deleteMessage(
 ): Promise<ActionResult> {
   const id = uuid.safeParse(form.get("message"));
   if (!id.success) return { status: "error", code: "invalid" };
-  const { client, user } = await currentAccount();
+  const { client, user } = await currentActor();
   if (!client || !user)
     return { status: "error", code: client ? "auth" : "unconfigured" };
   const message = await client

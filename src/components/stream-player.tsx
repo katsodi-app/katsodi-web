@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createAdapter, type PlayerAdapter } from "@/lib/player-adapters";
 import { STREAM_PAGE } from "@/lib/stream-page";
 import { useWorkspace } from "./workspace-provider";
+import { PictureOverlay } from "./room-moments";
 
 /**
  * A direct HLS stream without the room's timeline: Katsodi's isolated
@@ -49,6 +50,7 @@ export function StreamPlayer({ src }: { src: string }) {
           referrerPolicy="no-referrer"
           sandbox="allow-scripts"
         />
+        <PictureOverlay />
       </div>
       {broken && (
         <p className="sync-error" role="alert">

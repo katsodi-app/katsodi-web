@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { dispatchPush } from "@/lib/server/push-dispatch";
 import { lifecycleConfig, runRoomLifecycle } from "@/lib/server/room-lifecycle";
 export const runtime = "nodejs";
 
@@ -17,9 +18,13 @@ export async function POST(request: Request) {
     !timingSafeEqual(actual, expected)
   )
     return Response.json({ error: "auth" }, { status: 401, headers });
+  // Reminders and push (migration 4000) do not wait for, or fail with, rooms.
+  const push = dispatchPush().catch(() => ({ sent: 0 }));
   try {
-    return Response.json(await runRoomLifecycle(), { headers });
+    const rooms = await runRoomLifecycle();
+    return Response.json({ ...rooms, push: (await push).sent }, { headers });
   } catch {
+    await push;
     return Response.json({ error: "unavailable" }, { status: 503, headers });
   }
 }

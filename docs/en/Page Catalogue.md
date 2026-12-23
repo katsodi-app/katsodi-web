@@ -33,7 +33,8 @@ All listed interfaces use [[docs/en/Features/Brand Pages]]. API/auth callbacks a
 | /settings                                        | Section index, themes, language, local data, profile  | Existing settings only                                       |
 | /join                                            | Separate invitation card                              | Missing token / login required / accept / error              |
 | /invite/[token]                                  | Safe redirect to /join#TOKEN                          | Compatible alias; fragment links preferred                   |
-| /moderation                                      | Branded shield, future workspace sections             | No private queues or granted global roles                    |
+| /moderation | Your own reports and their decisions | The report queue is only in the administrator's /admin |
+| /events, /events/new, /notifications | Planned evenings, "I'm coming", notices | Needs migration 4000 and a signed-in account |
 | /credits                                         | Editorial intro, image sources                        | Working external links and licenses                          |
 | /login, /signup                                  | Separate split layout without navigation noise        | Existing Server Actions; disabled without config             |
 | /forgot-password, /reset-password, /verify-email | Unified auth flow                                     | Errors, pending, email instructions, resend                  |

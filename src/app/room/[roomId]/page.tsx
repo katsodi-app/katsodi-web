@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { RoomScreen } from "@/components/room-screen";
 import { roomSnapshot } from "@/lib/server/network-data";
+import { guestEntryReady } from "@/lib/server/guest-entry";
+import { admitsGuests } from "@/lib/guests";
 import { uuid } from "@/lib/server/contracts";
 import { SharedRoom } from "@/components/network-rooms";
 import { supabaseConfig } from "@/lib/supabase/config";
@@ -33,6 +35,11 @@ export default async function Page({
       return (
         <SharedRoom
           initial={snapshot}
+          guestEntry={
+            !snapshot.userId &&
+            admitsGuests(snapshot.room) &&
+            (await guestEntryReady(roomId))
+          }
           creationImportFailed={(await searchParams).import === "failed"}
         />
       );

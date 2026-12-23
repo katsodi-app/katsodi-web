@@ -1,58 +1,56 @@
 ---
-title: "Moderation"
+title: "Reports and moderation"
 type: feature
-status: design-ready-backend-pending
+status: implemented-awaiting-cloud-migration
 created: 2026-11-01
-updated: 2026-11-02
+updated: 2026-12-23
 tags: [katsodi/feature]
 ---
-
-# Moderation
+# Reports and moderation
 
 > English · [[docs/Features/Moderation|Russian original]]
 
 ## Purpose
-
-Moderation and auditing.
+To give people a way to report, and the administrator a way to look into it and act.
 
 ## Users and roles
-
-Future signed-in users; owner/moderator restrictions are enforced by the server.
+Members of a room report, guests included; a public room or a person can be reported from outside too. Only the administrator decides ([[docs/en/Features/Admin and Fandom Requests]]).
 
 ## User journeys
-
-Reports, fandom submissions, roles, sanctions and an audit trail.
+- "Report" at a message, in a room or on a profile: a reason and an optional note.
+- `/moderation`: your own reports and whether each is decided.
+- Administrator's panel → reports: dismiss, delete the message or close the room, suspend the account for a time or for good, lift a suspension.
 
 ## Behavior
-
-Do not present the feature as working until its backend is connected and access tests pass.
+- At most 10 reports an hour; a second open report about the same thing is not created.
+- One decision answers every open report about the same thing.
+- A suspended account cannot act, leaves its rooms, and rooms it owns close. An administrator cannot be suspended.
+- Messages from people you blocked are folded.
 
 ## Interface and states
-
-Designed /moderation: shield composition, restricted workspace and descriptions of three future sections. No invented reports or queues — [[docs/en/Features/Brand Pages]].
+A report window on the website, Windows, Linux and Android; the queue, suspensions and log in the panel; a notice to the suspended person with the reason and term.
 
 ## Implementation
-
-/moderation is an informational visual screen. It does not read reports or grant global permissions. The moderation API is planned, not implemented.
+- Migration `20261223003800_reports_moderation.sql`; `src/lib/reports.ts`, `src/lib/server/report-actions.ts`, `moderation.ts`, `src/components/report-button.tsx`, `admin-reports.tsx`.
+- App API: `POST /api/native/v1/reports`.
 
 ## Data and access
-
-Future reports, fandom_submissions and moderation_actions with RLS.
+`reports`, `account_suspensions` and `moderation_log` are closed by RLS. The reported words are copied into the report, because messages and rooms disappear.
 
 ## Security and privacy
-
-Do not store secrets in the client. Apply RLS and server-side checks before granting access.
+Only the administrator sees what reports contain. The reported person is not told who reported them. Every measure stays in the log.
 
 ## Acceptance criteria
-
-Regular users must not perform moderator/owner actions; not implemented yet.
+- Checked: database tests (access, limits, decisions), lint and types; the report window in the Windows app.
+- Not checked: the live Supabase, Android on a device.
 
 ## Limitations and next steps
-
-Implementation is scheduled for a later phase; it has not been accepted or tested as a completed feature.
+- Reports and the log are not deleted automatically; a retention period has to be chosen.
+- There is no built-in appeal form, only email.
 
 ## Related notes
-
 - [[docs/en/Home]]
 - [[docs/en/Architecture]]
-- [[docs/en/Roadmap]]
+- [[docs/en/Features/Room Chat]]
+- [[docs/en/Features/Guest Access]]
+- [[docs/en/Security and Privacy]]

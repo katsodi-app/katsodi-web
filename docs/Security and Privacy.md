@@ -8,6 +8,8 @@ React экранирует пользовательский текст. Ссыл
 
 Заголовки: nosniff, DENY frame, strict-origin-when-cross-origin, HSTS, статический CSP без nonce (см. [[docs/Deployment]]), camera/geolocation отключены, microphone только для своего origin. CSP с nonce, rate limits, RLS и server-side authorization ещё предстоят; не считать прототип production-ready. Аналитика и запись голоса отсутствуют.
 
+Гости, жалобы и push описаны в [[docs/Features/Guest Access]], [[docs/Features/Moderation]] и [[docs/Features/Events and Notifications]]: гостям закрыто всё, кроме перечисленных действий; копии жалоб видит только администратор; текст push шифруется для браузера получателя.
+
 ## Связанные заметки
 - [[docs/Features/Content Providers]]
 - [[docs/Data Model]]
